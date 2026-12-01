@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+// The pure half of a Hermes fold (providers/hermes.mjs): how much a row weighs, where the cut goes, and what makes
+// a kept tail unsafe to resume. No database and no Hermes binary: rows are plain objects shaped like state.db's
+// `messages` (anima_dev/nightwatch_hermes_lane_plan.md, leg 1).
+// Run: node machinery/hermes-provider-test.mjs   (exit 0 = all pass)
+import { rowTokens, chooseCut, tailProblems } from './providers/hermes.mjs';
+
+let fails = 0;
+function check(name, ok, detail = '') {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${detail}`}`);
+  if (!ok) fails++;
+}
+let id = 0;
+const user = (text) => ({ id: ++id, role: 'user', content: text, active: 1 });
+const asst = (text, extra = {}) => ({ id: ++id, role: 'assistant', content: text, active: 1, ...extra });
+const tool = (callId, text) => ({ id: ++id, role: 'tool', content: text, tool_call_id: callId, active: 1 });
+const words = (n) => 'w'.repeat(n * 4); // ~n tokens at four characters a token
+
+// rowTokens: every column that reaches the wire counts, stored reasoning included (Ra, 12/01: the fold keeps it,
+// and Hermes replays it on resume, P2b).
+const plain = rowTokens({ role: 'assistant', content: words(100) });
+const withReasoning = rowTokens({ role: 'assistant', content: words(100), reasoning: words(50), reasoning_content: words(50), reasoning_details: words(60) });
+check('rowTokens counts content', plain >= 100 && plain < 120, plain);
+check('rowTokens counts all three reasoning columns', withReasoning - plain >= 160, `${withReasoning} vs ${plain}`);
+check('rowTokens counts tool_calls', rowTokens({ role: 'assistant', content: '', tool_calls: words(80) }) >= 80);
+check('rowTokens of an empty row is small and finite', Number.isFinite(rowTokens({ role: 'user' })) && rowTokens({ role: 'user' }) < 20);
+
+// chooseCut: keep the newest rows within the target; start the tail at a user row.
+id = 0;
+const conv = [user(words(10)), asst(words(400)), user(words(10)), asst(words(400)), user(words(10)), asst(words(400))];
+const c1 = chooseCut(conv, 900);
+check('the cut keeps the newest rows that fit and starts at a user row',
+  c1.firstKeptId === 3 && conv.find((r) => r.id === c1.firstKeptId).role === 'user', JSON.stringify(c1));
+check('the plan names what it archives and keeps', c1.archived === 2 && c1.kept === 4 && !c1.overshoot, JSON.stringify(c1));
+check('the estimate is the kept rows\' sum', c1.estTokens === conv.slice(2).reduce((s, r) => s + rowTokens(r), 0), c1.estTokens);
+const c2 = chooseCut(conv, 1_000_000);
+check('everything fits: nothing to archive', c2.archived === 0 && c2.firstKeptId === 1, JSON.stringify(c2));
+
+// A tail can't start mid-turn: when the budget boundary falls between a user row and its reply, the cut moves
+// LATER to the next user row (keeps less), never earlier past the target.
+const c3 = chooseCut(conv, 450);
+check('a boundary inside a turn moves to the next user row', c3.firstKeptId === 5 && !c3.overshoot, JSON.stringify(c3));
+
+// No user row inside the budget: keep the last user row's turn anyway and say so (the claude-code fold's overshoot).
+id = 0;
+const big = [user(words(10)), asst(words(400)), user(words(10)), asst(words(2000))];
+const c4 = chooseCut(big, 500);
+check('no user row within the target: the last user row, reported as an overshoot',
+  c4.firstKeptId === 3 && c4.overshoot && c4.overshoot.estTokens > 500, JSON.stringify(c4));
+
+// No user row at all: refuse (there is nowhere a resumed conversation can start).
+id = 0;
+const c5 = chooseCut([asst(words(10)), asst(words(10))], 5);
+check('no user row at all: refused', c5.refused && /user/.test(c5.refused), JSON.stringify(c5));
+
+// Only active rows are weighed or cut; an earlier fold's archive stays out of it.
+id = 0;
+const refolded = [{ ...user(words(10)), active: 0 }, { ...asst(words(400)), active: 0 }, user(words(10)), asst(words(100))];
+const c6 = chooseCut(refolded, 1_000_000);
+check('archived rows are not weighed or re-counted', c6.archived === 0 && c6.firstKeptId === 3 && c6.kept === 2, JSON.stringify(c6));
+
+// tailProblems: what makes a kept tail unsafe to resume. The cut never makes these; the check is for the DB we
+// actually wrote (a concurrent writer, a bug, an unexpected shape).
+id = 0;
+const good = [user('a'), asst('', { tool_calls: JSON.stringify([{ id: 'c1' }]) }), tool('c1', 'r'), asst('done')];
+check('a whole tail has no problems', tailProblems(good).length === 0, JSON.stringify(tailProblems(good)));
+check('a tail must start with a user row', tailProblems(good.slice(1)).some((p) => /user/.test(p)));
+const orphan = [user('a'), tool('c9', 'r'), asst('x')];
+check('a tool result whose call is not in the tail is named', tailProblems(orphan).some((p) => /c9/.test(p)), JSON.stringify(tailProblems(orphan)));
+const unanswered = [user('a'), asst('', { tool_calls: JSON.stringify([{ id: 'c2' }, { id: 'c3' }]) }), tool('c2', 'r')];
+check('a tool call with no result in the tail is named', tailProblems(unanswered).some((p) => /c3/.test(p)), JSON.stringify(tailProblems(unanswered)));
+check('an empty tail is a problem', tailProblems([]).length > 0);
+
+process.exit(fails ? 1 : 0);
