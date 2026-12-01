@@ -159,7 +159,7 @@ CP=$(python3 -c "import json;print(json.load(open('$NEXT')).get('checkpoint','')
 if [ -z "${WEFT_WAKE_DOUBLE_OK:-}" ]; then
   FROM=$(python3 -c "import json;print(json.load(open('$NEXT')).get('from',''))")
   # The runtime's own resume command: claude's `--resume <id>`, codex's `resume <id>`.
-  if [ "$WEFT_PROVIDER" = codex ]; then RESUMES="codex resume"; else RESUMES="claude --resume"; fi
+  if [ "$WEFT_PROVIDER" = codex ]; then RESUMES="codex resume"; elif [ "$WEFT_PROVIDER" = hermes ]; then RESUMES="hermes --resume"; else RESUMES="claude --resume"; fi
   if [ -z "$FIRSTWAKE" ] && { pgrep -f "$RESUMES $SID" >/dev/null 2>&1 || { [ -n "$FROM" ] && pgrep -f "$RESUMES $FROM" >/dev/null 2>&1; }; }; then
     echo "ALREADY AWAKE: a live $WEFT_PROVIDER process already resumes this receipt (tail $SID). WEFT_WAKE_DOUBLE_OK=1 to force."
     echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake refused for $LANE: receipt tail already resumed by a live process" >> "$WEFT_LOG"
