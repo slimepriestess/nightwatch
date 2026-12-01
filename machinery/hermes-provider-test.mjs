@@ -52,6 +52,7 @@ const big = [user(words(10)), asst(words(400)), user(words(10)), asst(words(2000
 const c4 = chooseCut(big, 500);
 check('no user row within the target: the last user row, reported as an overshoot',
   c4.firstKeptId === 3 && c4.overshoot && c4.overshoot.estTokens > 500, JSON.stringify(c4));
+check('an overshoot carries its ratio, as sleep.mjs prints it', c4.overshoot?.ratio === Math.round((c4.estTokens / 500) * 100) / 100, JSON.stringify(c4.overshoot));
 
 // No user row at all: refuse (there is nowhere a resumed conversation can start).
 id = 0;
