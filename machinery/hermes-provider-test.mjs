@@ -50,8 +50,8 @@ check('no user row within the target: the last user row, reported as an overshoo
 
 // No user row at all: refuse (there is nowhere a resumed conversation can start).
 id = 0;
-const c5 = chooseCut([asst(words(10)), asst(words(10))], 5);
-check('no user row at all: refused', c5.refused && /user/.test(c5.refused), JSON.stringify(c5));
+let c5; try { c5 = chooseCut([asst(words(10)), asst(words(10))], 5); } catch (e) { c5 = { threw: e.message }; }
+check('no user row at all: refused, not thrown', c5.refused && /user/.test(c5.refused), JSON.stringify(c5));
 
 // Only active rows are weighed or cut; an earlier fold's archive stays out of it.
 id = 0;
