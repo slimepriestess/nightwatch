@@ -49,9 +49,11 @@ check('a snapshot path keeps the old id', out[4].attachment.snapshot.scratchpadD
 const back = text.trimEnd().split('\n').map((l) => l.split(NEW).join(OLD));
 check('only the identity tokens changed: putting the old id back gives the source bytes', back.every((l, i) => l === kept[i]));
 // Whitespace a writer might put after a colon or comma still counts as a field value.
-const spaced = `{"type":"user", "sessionId": "${OLD}", "ids": [ "${OLD}" ], "note":"x: \\"${OLD}\\""}`;
+const spaced = `{"type":"user", "sessionId": "${OLD}", "ids": [ "${OLD}" ], "later": ["x", "${OLD}"], "byId": {"${OLD}": 1}, "note":"x: \\"${OLD}\\""}`;
 const s2 = JSON.parse(newSession([spaced], { srcPath: `/p/${OLD}.jsonl`, oldId: OLD, newId: NEW }).text);
 check('a spaced field value and an array element are renamed; an escaped quote in a string is not',
   s2.sessionId === NEW && s2.ids[0] === NEW && s2.note === `x: "${OLD}"`, JSON.stringify(s2));
+check('a later array element and an object key that are wholly the id are renamed',
+  s2.later[1] === NEW && Object.keys(s2.byId)[0] === NEW, JSON.stringify(s2));
 
 process.exit(fails ? 1 : 0);
