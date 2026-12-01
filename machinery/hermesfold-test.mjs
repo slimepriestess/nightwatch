@@ -2,6 +2,7 @@
 // machinery/hermesfold.mjs against a real-schema state.db (testdata/hermes/schema-v33.sql) and a fake `hermes`
 // binary that logs its calls. Each refusal has a scenario where the database must come out unchanged, the gateway
 // must not have been stopped when the refusal is about the session, and refresh-prompts must not have run.
+// A refusal is exit 2 exactly: a crash that happens to print a matching word is not a refusal.
 // No real Hermes, no network. Run: node machinery/hermesfold-test.mjs   (exit 0 = all pass)
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -96,7 +97,7 @@ const allActive = (h) => rows(h).every((r) => r.active === 1 && r.compacted === 
 {
   const h = home('b', { lastActivity: now - 30 });
   const r = fold(h);
-  check('B: a live session is refused, naming liveness', r.code !== 0 && /live|active/i.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('B: a live session is refused, naming liveness', r.code === 2 && /live|active/i.test(r.stderr), `${r.code} ${r.stderr}`);
   check('B: the gateway was not stopped and nothing was edited', fake(h).length === 0 && allActive(h), JSON.stringify(fake(h)));
 }
 
@@ -106,15 +107,24 @@ const allActive = (h) => rows(h).every((r) => r.active === 1 && r.compacted === 
   writeFileSync(join(h, '.stuck'), '');
   writeFileSync(join(h, 'gateway.pid'), JSON.stringify({ pid: process.pid })); // a pid that is certainly alive
   const r = fold(h);
-  check('C: a gateway that survives stop is refused, naming the pid', r.code !== 0 && /pid/i.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('C: a gateway that survives stop is refused, naming the pid', r.code === 2 && /pid/i.test(r.stderr), `${r.code} ${r.stderr}`);
   check('C: nothing edited and no refresh', allActive(h) && !fake(h).some((l) => /refresh-prompts/.test(l)), JSON.stringify(fake(h)));
+}
+
+// C2. The pid is gone but the socket survived: still not down (a socket is a client's way in).
+{
+  const h = home('c2');
+  writeFileSync(join(h, '.stuck'), '');
+  const r = fold(h);
+  check('C2: a surviving socket is refused, naming the socket', r.code === 2 && /sock/i.test(r.stderr) && !/pid \d+ is alive/.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('C2: nothing edited', allActive(h));
 }
 
 // D. A schema we have no fixture for: refused before stopping anything.
 {
   const h = home('d', { version: 34 });
   const r = fold(h);
-  check('D: an unknown schema version is refused', r.code !== 0 && /schema/i.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('D: an unknown schema version is refused', r.code === 2 && /schema/i.test(r.stderr), `${r.code} ${r.stderr}`);
   check('D: before the gateway is touched', fake(h).length === 0 && allActive(h));
 }
 
@@ -122,17 +132,17 @@ const allActive = (h) => rows(h).every((r) => r.active === 1 && r.compacted === 
 {
   const h = home('e', { cap: '' });
   const r = fold(h);
-  check('E: no context_file_max_chars is refused', r.code !== 0 && /context_file_max_chars/.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('E: no context_file_max_chars is refused', r.code === 2 && /context_file_max_chars/.test(r.stderr), `${r.code} ${r.stderr}`);
   const h2 = home('e2', { cap: 'context_file_max_chars: 10\n' });
   const r2 = fold(h2);
-  check('E: a cap smaller than the checkpoint is refused', r2.code !== 0 && /context_file_max_chars/.test(r2.stderr) && allActive(h2), `${r2.code} ${r2.stderr}`);
+  check('E: a cap smaller than the checkpoint is refused', r2.code === 2 && /context_file_max_chars/.test(r2.stderr) && allActive(h2), `${r2.code} ${r2.stderr}`);
 }
 
 // F. A session source we don't expect (a messaging chat is not a lane): refused.
 {
   const h = home('f', { source: 'telegram' });
   const r = fold(h);
-  check('F: an unexpected session source is refused', r.code !== 0 && /source/i.test(r.stderr) && allActive(h), `${r.code} ${r.stderr}`);
+  check('F: an unexpected session source is refused', r.code === 2 && /source/i.test(r.stderr) && allActive(h), `${r.code} ${r.stderr}`);
 }
 
 // G. The store is busy (another writer holds the lock): refused, nothing half-applied.
@@ -142,7 +152,7 @@ const allActive = (h) => rows(h).every((r) => r.active === 1 && r.compacted === 
   other.exec('BEGIN IMMEDIATE');
   const r = fold(h);
   other.exec('ROLLBACK'); other.close();
-  check('G: a busy store is refused', r.code !== 0 && /busy|lock/i.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('G: a busy store is refused', r.code === 2 && /busy|lock/i.test(r.stderr), `${r.code} ${r.stderr}`);
   check('G: nothing half-applied and no refresh', allActive(h) && !fake(h).some((l) => /refresh-prompts/.test(l)));
 }
 
