@@ -10,6 +10,10 @@
 import { newSession } from './providers/claude-code.mjs';
 
 let fails = 0;
+// A renamer that breaks a token's quoting writes a line that no longer parses: say so by name.
+function parse(t, what) {
+  try { return JSON.parse(t); } catch (e) { check(`${what}: the output is valid JSON`, false, e.message); return {}; }
+}
 function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${detail}`}`);
   if (!ok) fails++;
@@ -30,7 +34,7 @@ const rows = [
 ];
 const kept = rows.map((r) => JSON.stringify(r));
 const { path, text } = newSession(kept, { srcPath: `/p/${OLD}.jsonl`, oldId: OLD, newId: NEW });
-const out = text.trimEnd().split('\n').map((l) => JSON.parse(l));
+const out = text.trimEnd().split('\n').map((l, i) => parse(l, `kept row ${i + 1}`));
 
 check('the tail is named for the new id, beside the source', path === `/p/${NEW}.jsonl`, path);
 check('every row is still valid JSON, one per kept line', out.length === rows.length);
@@ -50,9 +54,15 @@ const back = text.trimEnd().split('\n').map((l) => l.split(NEW).join(OLD));
 check('only the identity tokens changed: putting the old id back gives the source bytes', back.every((l, i) => l === kept[i]));
 // Whitespace a writer might put after a colon or comma still counts as a field value.
 const spaced = `{"type":"user", "sessionId": "${OLD}", "ids": [ "${OLD}" ], "later": ["x", "${OLD}"], "byId": {"${OLD}": 1}, "note":"x: \\"${OLD}\\""}`;
-const s2 = JSON.parse(newSession([spaced], { srcPath: `/p/${OLD}.jsonl`, oldId: OLD, newId: NEW }).text);
+const s2 = parse(newSession([spaced], { srcPath: `/p/${OLD}.jsonl`, oldId: OLD, newId: NEW }).text, 'the spaced row');
 check('a spaced field value and an array element are renamed; an escaped quote in a string is not',
   s2.sessionId === NEW && s2.ids[0] === NEW && s2.note === `x: "${OLD}"`, JSON.stringify(s2));
+// Sonnet's two survivors (second read of #96): a string that only BEGINS with the id, and one that ENDS
+// in a quote and the id. Both are history and stay.
+const edges = `{"type":"user","file":"${OLD}.jsonl","said":"see \\"${OLD}"}`;
+const s3 = parse(newSession([edges], { srcPath: `/p/${OLD}.jsonl`, oldId: OLD, newId: NEW }).text, 'the edge row');
+check('a string beginning with the id is not renamed', s3.file === `${OLD}.jsonl`, s3.file);
+check('a string ending in a quote and the id is not renamed', s3.said === `see "${OLD}`, s3.said);
 check('a later array element and an object key that are wholly the id are renamed',
   s2.later[1] === NEW && Object.keys(s2.byId)[0] === NEW, JSON.stringify(s2));
 
