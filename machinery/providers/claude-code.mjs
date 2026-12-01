@@ -353,13 +353,21 @@ export function validate(keptLines, { movedIn }) {
 
 /**
  * The new session: the kept rows as a transcript named for a fresh id, beside the source.
- * The session id appears as `sessionId` and `session_id`; the value is the
- * old uuid, globally unique, so a plain string replace is exact.
+ * Only the session's IDENTITY is renamed: a JSON string whose whole value is the old id
+ * (`sessionId`, `session_id`, a data-flow record's `mark_sent_by`; across 546 archived
+ * transcripts those were the only places the id stood alone). The id inside a longer string
+ * (a scratchpad path, a `--session <id>` command, a tool result) is history and stays as
+ * written. Until 12/2026 every occurrence was replaced, so a woken history named directories
+ * that never existed and quoted a fold command that pointed at the frozen tail.
+ * A whole-value string sits after `:`, `,`, `[` or `{` (whitespace allowed); inside a string a
+ * quote is always escaped, so `\"<id>\"` there never matches. Byte-faithful: nothing else moves.
  */
 export function newSession(keptLines, { srcPath, oldId, newId }) {
+  const esc = String(oldId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const token = new RegExp(`([:,\\[{]\\s*)"${esc}"`, 'g');
   return {
     path: join(dirname(srcPath), `${newId}.jsonl`),
-    text: keptLines.map((l) => l.split(oldId).join(newId)).join('\n') + '\n',
+    text: keptLines.map((l) => l.replace(token, `$1"${newId}"`)).join('\n') + '\n',
   };
 }
 
