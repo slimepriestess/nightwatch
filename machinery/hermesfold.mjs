@@ -106,10 +106,13 @@ try {
     process.exit(3);
   }
 
-  const total = db.prepare('select count(*) n from messages where session_id = ?').get(SID).n;
+  const firstKeptAt = db.prepare('select timestamp from messages where id = ?').get(plan.firstKeptId)?.timestamp;
   console.log(JSON.stringify({
-    provider: 'hermes', tail: SID, session: SID, inPlace: true,
-    keptEntries: plan.kept, archivedEntries: plan.archived, totalEntries: total,
+    // sleep.mjs's fields, shared with the other providers. The fold is in place: the tail is the same session.
+    provider: 'hermes', newSessionId: SID, tail: SID, session: SID, inPlace: true,
+    cutAt: Number.isFinite(firstKeptAt) ? new Date(firstKeptAt * 1000).toISOString() : null,
+    // Counted over the rows that were active before this fold (an earlier fold's archive is not this fold's).
+    keptEntries: plan.kept, archivedEntries: plan.archived, totalEntries: plan.kept + plan.archived,
     estTokens: plan.estTokens, targetTokens: TARGET, firstKeptId: plan.firstKeptId,
     ...(plan.overshoot ? { overshoot: plan.overshoot } : {}), snapshot: snap,
   }, null, 2));
