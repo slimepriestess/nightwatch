@@ -53,7 +53,7 @@ export function chooseCut(rows, target) {
     for (let i = Math.min(boundary, live.length) - 1; i >= 0; i--) if (live[i].role === 'user') { start = i; break; }
   }
   const est = weights.slice(start).reduce((s, w) => s + w, 0);
-  if (est > target) overshoot = { estTokens: est, target };
+  if (est > target) overshoot = { estTokens: est, target, ratio: Math.round((est / target) * 100) / 100 };
   return {
     firstKeptId: live[start].id,
     archived: start,
