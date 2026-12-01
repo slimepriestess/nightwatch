@@ -3,7 +3,7 @@
 // file, logs `sessions refresh-prompts`, and records the launch's argv and HERMES_HOME. No Hermes runs; nothing is
 // spent. Run: node machinery/hermes-lane-wake-test.mjs   (exit 0 = all pass)
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -99,6 +99,18 @@ try {
       assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
     });
   }
+  check('already awake: a live `hermes --resume <tail>` refuses a second wake (exit 5), nothing written or launched', () => {
+    const r = mk();
+    writeFileSync(join(r, 'hermes-home', 'SOUL.md'), 'yesterday\n');
+    const p = spawn('sleep', ['30'], { argv0: `/x/venv/bin/hermes --resume ${SID}`, stdio: 'ignore' });
+    try {
+      const res = wake(r);
+      assert.equal(res.status, 5, res.stdout + res.stderr);
+      assert.match(res.stdout, /ALREADY AWAKE: a live hermes process already resumes this receipt/);
+      assert.doesNotMatch(read(r, 'hermes.calls') ?? '', /launch|refresh/);
+      assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
+    } finally { p.kill(); }
+  });
 } finally {
   for (const r of roots) rmSync(r, { recursive: true, force: true });
 }
