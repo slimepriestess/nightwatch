@@ -6,21 +6,22 @@
 //   - archiving rows `active=0, compacted=1` takes them out of the resumed context (P2), and is Hermes's own
 //     archive form (P6);
 //   - Hermes replays each kept row's stored reasoning on resume (P2b), and Ra ruled the fold keeps it (12/01),
-//     so reasoning counts toward the tail's weight.
+//     so reasoning counts toward the tail's weight (once: its three columns are one representation, P2b).
 
 const CHARS_PER_TOKEN = 4; // the same rough rule Hermes's own estimate uses
 const ROW_OVERHEAD = 4; // role and framing per message
 
-const WIRE_COLUMNS = ['content', 'tool_calls', 'reasoning', 'reasoning_content', 'reasoning_details'];
+const len = (v) => (typeof v === 'string' ? v.length : 0);
 
-/** A row's rough weight in tokens: every column that reaches the wire. */
+/**
+ * A row's rough weight in tokens: what the resume replays. Content and tool calls count whole. The three reasoning
+ * columns hold one representation of the same thinking (P2b: 346, 346 and 430 characters on one row, and dropping
+ * them cut the resume by 92 tokens, one copy's worth), so only the LARGEST counts, once. That errs toward keeping
+ * fewer rows, never toward a dead wake.
+ */
 export function rowTokens(row) {
-  let chars = 0;
-  for (const k of WIRE_COLUMNS) {
-    const v = row?.[k];
-    if (typeof v === 'string') chars += v.length;
-  }
-  return ROW_OVERHEAD + Math.ceil(chars / CHARS_PER_TOKEN);
+  const reasoning = Math.max(len(row?.reasoning), len(row?.reasoning_content), len(row?.reasoning_details));
+  return ROW_OVERHEAD + Math.ceil((len(row?.content) + len(row?.tool_calls) + reasoning) / CHARS_PER_TOKEN);
 }
 
 /**

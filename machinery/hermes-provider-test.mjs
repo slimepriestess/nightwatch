@@ -16,12 +16,17 @@ const asst = (text, extra = {}) => ({ id: ++id, role: 'assistant', content: text
 const tool = (callId, text) => ({ id: ++id, role: 'tool', content: text, tool_call_id: callId, active: 1 });
 const words = (n) => 'w'.repeat(n * 4); // ~n tokens at four characters a token
 
-// rowTokens: every column that reaches the wire counts, stored reasoning included (Ra, 12/01: the fold keeps it,
-// and Hermes replays it on resume, P2b).
+// rowTokens: what the resume replays counts (Ra, 12/01: the fold keeps stored reasoning; Hermes replays it, P2b).
+// Measured in P2b: dropping a kept row's reasoning cut the resume by 92 tokens where its three columns held 346,
+// 346 and 430 characters: ONE representation reaches the wire, not three. So the largest reasoning column counts
+// once; counting the largest (not the first) errs toward keeping fewer rows, never toward a dead wake.
 const plain = rowTokens({ role: 'assistant', content: words(100) });
 const withReasoning = rowTokens({ role: 'assistant', content: words(100), reasoning: words(50), reasoning_content: words(50), reasoning_details: words(60) });
 check('rowTokens counts content', plain >= 100 && plain < 120, plain);
-check('rowTokens counts all three reasoning columns', withReasoning - plain >= 160, `${withReasoning} vs ${plain}`);
+check('rowTokens counts the largest reasoning column once, not their sum', withReasoning - plain === 60, `${withReasoning} vs ${plain}`);
+check('rowTokens counts reasoning held only in reasoning_details', rowTokens({ role: 'assistant', content: '', reasoning_details: words(70) }) >= 70);
+const p2b = rowTokens({ role: 'assistant', content: '', reasoning: 'r'.repeat(346), reasoning_content: 'r'.repeat(346), reasoning_details: 'r'.repeat(430) });
+check('P2b\'s row: never under its measured 92-token replay, at most 25% over', p2b >= 92 && p2b <= 115, p2b);
 check('rowTokens counts tool_calls', rowTokens({ role: 'assistant', content: '', tool_calls: words(80) }) >= 80);
 check('rowTokens of an empty row is small and finite', Number.isFinite(rowTokens({ role: 'user' })) && rowTokens({ role: 'user' }) < 20);
 
