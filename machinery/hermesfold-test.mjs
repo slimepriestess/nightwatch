@@ -91,6 +91,21 @@ const allActive = (h) => rows(h).every((r) => r.active === 1 && r.compacted === 
   check('A: a snapshot of the store from BEFORE the edit is archived', snaps.length === 1 && snapActive === 8, `${snaps} active=${snapActive}`);
   check('A: the report names the tail as the same session (an in-place fold) and the counts',
     r.report?.tail === 'S' && r.report?.provider === 'hermes' && r.report?.keptEntries === kept.length && r.report?.archivedEntries === rr.length - kept.length, JSON.stringify(r.report));
+  // The fields sleep.mjs reads from every provider's report (folds.jsonl's row shape).
+  const firstKept = (() => { const d2 = new DatabaseSync(join(h, 'state.db'), { readOnly: true }); const t = d2.prepare("select timestamp from messages where session_id='S' and active=1 order by id limit 1").get().timestamp; d2.close(); return t; })();
+  check('A: newSessionId is the same session (sleep.mjs\'s tail field)', r.report?.newSessionId === 'S', JSON.stringify(r.report));
+  check('A: cutAt is the first kept row\'s time, ISO', r.report?.cutAt === new Date(firstKept * 1000).toISOString(), `${r.report?.cutAt} vs ${firstKept}`);
+  check('A: totalEntries counts the rows that were active before the fold, as the other providers mean it',
+    r.report?.totalEntries === r.report?.keptEntries + r.report?.archivedEntries && r.report?.totalEntries === 8, JSON.stringify(r.report));
+}
+
+// A2. Folding the same session again (tomorrow night): only the rows still active are weighed and counted.
+{
+  const h = home('a2');
+  fold(h);
+  const before = rows(h).filter((x) => x.active === 1).length;
+  const r = fold(h, ['--target', '30']);
+  check('A2: a second fold counts only the rows that were active before it', r.code === 0 && r.report?.totalEntries === before && r.report?.keptEntries + r.report?.archivedEntries === before, `${r.code} ${JSON.stringify(r.report)} before=${before}`);
 }
 
 // B. A live session: refused before anything is stopped.
