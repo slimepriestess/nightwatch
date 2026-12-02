@@ -142,6 +142,14 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
     r.status === 1 && /"kind":"trim-failed"/.test(events) && readFileSync(join(h.root, 'ladder', 'folds.jsonl'), 'utf8') === '' && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')), `${r.status} ${events.slice(-200)}`);
 }
 
+{
+  // an overshooting in-place fold (the 12/02 real-turn e2e printed "the nearest one was undefined entries"): the note
+  // must say something true for a hermes fold, which reports no extendedEntries
+  const h = hub();
+  const r = sleep(h, '--target-tokens', '50');
+  check('an overshooting hermes fold says so', /NOTE: this fold kept/.test(r.stdout), r.stdout.slice(-300));
+  check('and its note has no "undefined" in it', !/undefined/.test(r.stdout + r.stderr), (r.stdout + r.stderr).match(/.{0,80}undefined.{0,40}/)?.[0]);
+}
 // The agent's own fold (RAN 12/02, anima_dev/nightwatch_hermes_lane_plan.md): the ritual runs sleep.mjs inside the
 // agent's turn, which runs in the gateway, so `gateway stop` refuses until the turn ends. sleep.mjs returns at once and
 // folds from its own session after the turn: the stop (the turn-ended detector), the window ended, then the fold.
