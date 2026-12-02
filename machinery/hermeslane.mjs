@@ -34,6 +34,19 @@ export function startOf(pid, platform = process.platform) {
   } catch { return null; }
 }
 const realOr = (p) => { try { return realpathSync(p); } catch { return p; } };
+// When the process began, epoch ms (`ps -o lstart=`, to the second, on macOS and Linux alike); null when ps can't say.
+const psStartedMs = (pid) => { try { const t = Date.parse(execFileSync('ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8' }).trim()); return Number.isFinite(t) ? t : null; } catch { return null; } };
+const START_SLACK_MS = 5_000;   // the row's `at` is written to the second just after wake.sh started
+
+/** Whether a hermes row's own pid is still the wake.sh that wrote it: alive, running wake.sh, and no younger than the
+ *  row (a recycled pid is another process). wake.sh waits on hermes, so it runs exactly as long as the window. */
+export function rowWakeRuns(row, { alive = isAlive, commandOf = psCommand, startedMs = psStartedMs } = {}) {
+  const pid = Number(row?.pid), at = Date.parse(row?.at);
+  if (!Number.isInteger(pid) || pid <= 1 || !Number.isFinite(at) || !alive(pid)) return false;
+  if (!/(^|\/)wake\.sh(\s|$)/.test(commandOf(pid))) return false;
+  const started = startedMs(pid);
+  return started !== null && started <= at + START_SLACK_MS;
+}
 
 /** Whether a live process command line is a Hermes gateway's ("hermes_cli.main … gateway run" or the script form). */
 export function isHermesGateway(command) {
@@ -83,8 +96,8 @@ export function hermesSessionRow(hermesHome, sessionId) {
 }
 
 /** The hermes sessions this hub registered that are running now: [{pid, sessionId, provider: 'hermes', at, lane}].
- *  A row counts while its lane's gateway is live (hermesGateway) and its session is in that home's store and not
- *  ended. pid is the GATEWAY's (where the session runs), not the row's wake.sh. One session per lane: a lane's home
+ *  A row counts while its lane's gateway is live (hermesGateway) and its session is in that home's store, and either
+ *  not ended or held open by the row's own wake.sh (a resumed window before its first turn). pid is the GATEWAY's (where the session runs), not the row's wake.sh. One session per lane: a lane's home
  *  runs one gateway, so with two live-looking rows the newest is the session (an older row's session can still sit
  *  un-ended in the store). `homeOf(lane)` gives the lane's hermesHome. */
 export function hermesLiveSessions(wakecycle, homeOf, deps = {}) {
@@ -98,7 +111,7 @@ export function hermesLiveSessions(wakecycle, homeOf, deps = {}) {
     const at = Date.parse(e.at);
     if (!Number.isFinite(at)) continue;
     const prev = byLane.get(e.lane);
-    if (!prev || at > prev.at) byLane.set(e.lane, { lane: e.lane, sessionId: f.slice('lane.'.length), at });
+    if (!prev || at > prev.at) byLane.set(e.lane, { lane: e.lane, sessionId: f.slice('lane.'.length), at, row: e });
   }
   const out = [];
   for (const r of byLane.values()) {
@@ -106,7 +119,11 @@ export function hermesLiveSessions(wakecycle, homeOf, deps = {}) {
     const gw = hermesGateway(home, deps);
     if (!gw) continue;
     const row = hermesSessionRow(home, r.sessionId);
-    if (!row || row.endedAt !== null) continue;
+    if (!row) continue;
+    // Ended in the store and its window gone: a closed chat whose gateway lingers (it exits 600 s after its last client).
+    // Ended in the store with its wake.sh still running: a resumed window not yet spoken to (Hermes reopens a session
+    // on its first turn, RAN 12/01), which is live.
+    if (row.endedAt !== null && !rowWakeRuns(r.row, deps)) continue;
     out.push({ pid: gw.pid, sessionId: r.sessionId, provider: 'hermes', at: r.at, lane: r.lane });
   }
   return out;
