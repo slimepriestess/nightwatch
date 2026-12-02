@@ -1,0 +1,1081 @@
+/* Nightwatch skin: Wired (contract v0.10). A black-glass 1980s receiver, lit like a VFD.
+   Ra's brief and rulings, 12/01 (reference board: anima_dev/wired_skin_refs/): VFD hi-fi, black-glass Pioneer,
+   Serial Experiments Lain, and Evangelion's in-world 80s VFD/LCARS-ish UI.
+   - The whole app is one big VFD (Ra, 12/01 round 2): black on black, every surface the same near-black glass
+     with faint filament lines across it, on minimal's rectangular rack (1px seams, no separate floating panels).
+     Readouts sit in slightly deeper wells. (Round 1's indigo modules were my misreading of the board's page ground.)
+   - Lit text is dot-matrix (DotGothic16, SIL OFL, shipped in fonts/) in VFD pale blue: a near-white core with a
+     cyan halo, sampled from photos (core #d2f7f5, bloom #3aa6c4, fringe #006090). Unlit things stay as ghosts
+     (#2b2626), never vanish.
+   - Amber (#e3a03c) and red (#c8432c), filtered-VFD colours sampled from Ra's references (round 4), are the only warm light: amber for
+     countdowns and the warn tier, red for failures. They glow the same way (a pale warm core with a coloured
+     halo), never as flat paint.
+   - Alerts take the Eva plaque: a bilingual badge (警告 WARNING, 注意 CAUTION) and a hazard-stripe corner.
+   - No serif anywhere: the show's serif is non-diegetic (Ra).
+   Built on minimal's layout. */
+
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-latin.woff2") format("woff2"); font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* The Japanese the skin draws (ナイトウォッチ and the state kanji): DotGothic16's own subset files for those
+   characters, as Google Fonts serves them, each with its unicode-range, so a page loads only what it shows. */
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-79.woff2") format("woff2"); font-display: swap; unicode-range: U+25b3, U+30f5, U+4eae, U+4f46, U+4f51, U+5203, U+52ff, U+55a7, U+564c, U+565b, U+57f9, U+5805, U+5b64, U+5e06, U+5f70, U+5f90, U+60e8, U+6182, U+62f3, U+62fe, U+63aa, U+64a4, U+65d7, U+673a, U+6851, U+68cb, U+68df, U+6d1e, U+6e58, U+6e9d, U+77b3, U+7832, U+7c3f, U+7db4, U+7f70, U+80aa, U+80c6, U+8105, U+819d, U+8276, U+8679, U+8986, U+8c9d, U+8fc5, U+916c, U+9665, U+9699, U+96c0, U+9a19, U+ff8b; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-85.woff2") format("woff2"); font-display: swap; unicode-range: U+25c7, U+3007, U+504f, U+507d, U+51a0, U+52a3, U+5410, U+5510, U+559a, U+5782, U+582a, U+5c0a, U+5c3f, U+5c48, U+5f6b, U+6176, U+622f, U+6279, U+62bd, U+62dd, U+65ed, U+67b6, U+6817, U+6850, U+6d6a, U+6deb, U+6ea2, U+6edd, U+6f5c, U+72e9, U+73a9, U+7573, U+76bf, U+7950, U+7956, U+7f8a, U+7ffc, U+80a2, U+80c3, U+83ca, U+8a02, U+8a13, U+8df5, U+9375, U+983b, U+99b4, U+ff4e, U+ff71, U+ff89, U+ff97; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-94.woff2") format("woff2"); font-display: swap; unicode-range: U+2015, U+2190, U+4e43, U+5019, U+5247, U+52e7, U+5438, U+54b2, U+55ab, U+57f7, U+5bd2, U+5e8a, U+5ef6, U+6016, U+60b2, U+6162, U+6319, U+6551, U+6607, U+66b4, U+675f, U+67d4, U+6b20, U+6b53, U+6ce3, U+719f, U+75b2, U+770b, U+7720, U+77ac, U+79d2, U+7af9, U+7d05, U+7dca, U+8056, U+80f8, U+81f3, U+8352, U+885d, U+8a70, U+8aa4, U+8cbc, U+900f, U+9084, U+91e3, U+9451, U+96c4, U+99c6, U+9ad4, U+ff70; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-96.woff2") format("woff2"); font-display: swap; unicode-range: U+4e03, U+4f38, U+50b7, U+5264, U+5348, U+5371, U+585a, U+58ca, U+5951, U+59b9, U+59d4, U+5b98, U+5f8b, U+6388, U+64cd, U+65e7, U+6803, U+6b6f, U+6d66, U+6e0b, U+6ecb, U+6fc3, U+72ac, U+773c, U+77e2, U+7968, U+7a74, U+7dba, U+7dd1, U+7e3e, U+808c, U+811a, U+8179, U+8239, U+8584, U+8a0e, U+8a72, U+8b66, U+8c46, U+8f29, U+90a3, U+9234, U+96f0, U+9769, U+9774, U+9aa8, U+ff26, U+ff28, U+ff9e-ff9f; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-98.woff2") format("woff2"); font-display: swap; unicode-range: U+25cb, U+4e71, U+4f59, U+50d5, U+520a, U+5217, U+5230, U+523a-523b, U+541b, U+5439, U+5747, U+59c9, U+5bdf, U+5c31, U+5de8, U+5e7c, U+5f69, U+6050, U+60d1, U+63cf, U+663c, U+67c4, U+6885, U+6c38, U+6d6e, U+6db2, U+6df7, U+6e2c, U+6f5f, U+7532, U+76e3-76e4, U+7701, U+793c, U+79f0, U+7a93, U+7d00, U+7de0, U+7e54, U+8328, U+8840, U+969c, U+96e8, U+9811, U+9aea, U+9b5a, U+ff24, U+ff2e, U+ff57; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-99.woff2") format("woff2"); font-display: swap; unicode-range: U+2191, U+505c, U+52e4, U+5305, U+535a, U+56e0, U+59bb, U+5acc, U+5b09, U+5b87, U+5c90, U+5df1, U+5e2d, U+5e33, U+5f3e, U+6298, U+6383, U+653b, U+6697, U+6804, U+6a39, U+6cca, U+6e90, U+6f2b, U+702c, U+7206, U+7236, U+7559, U+7565, U+7591, U+75c7, U+75db, U+7b4b, U+7bb1, U+7d99, U+7fbd, U+8131, U+885b, U+8b1d, U+8ff7, U+9003, U+9045, U+96a0, U+9732, U+990a, U+99d0, U+9e97, U+9f62, U+ff25, U+ff2d; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-105.woff2") format("woff2"); font-display: swap; unicode-range: U+25, U+25a0, U+4e26, U+4f4e, U+5341, U+56f2, U+5bbf, U+5c45, U+5c55, U+5c5e, U+5dee, U+5e9c, U+5f7c, U+6255, U+627f, U+62bc, U+65cf, U+661f, U+666e, U+66dc, U+67fb, U+6975, U+6a4b, U+6b32, U+6df1, U+6e29, U+6fc0, U+738b, U+7686, U+7a76, U+7a81, U+7c73, U+7d75, U+7dd2, U+82e5, U+82f1, U+85ac, U+888b, U+899a, U+8a31, U+8a8c, U+8ab0, U+8b58, U+904a, U+9060, U+9280, U+95b2, U+984d, U+9ce5, U+ff18; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-106.woff2") format("woff2"); font-display: swap; unicode-range: U+30f6, U+50ac, U+5178, U+51e6, U+5224, U+52dd, U+5883, U+5897, U+590f, U+5a5a, U+5bb3, U+5c65, U+5e03, U+5e2b, U+5e30, U+5eb7, U+6271, U+63f4, U+64ae, U+6574, U+672b, U+679a, U+6a29-6a2a, U+6ca2, U+6cc1, U+6d0b, U+713c, U+74b0, U+7981, U+7a0b, U+7bc0, U+7d1a, U+7d61, U+7fd2, U+822c, U+8996, U+89aa, U+8cac, U+8cbb, U+8d77, U+8def, U+9020, U+9152, U+9244, U+9662, U+967a, U+96e3, U+9759, U+ff16; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-108.woff2") format("woff2"); font-display: swap; unicode-range: U+2605-2606, U+301c, U+4e57, U+4fee, U+5065, U+52df, U+533b, U+5357, U+57df, U+58eb, U+58f0, U+591c, U+592a-592b, U+5948, U+5b85, U+5d0e, U+5ea7, U+5ff5, U+6025, U+63a1, U+63a5, U+63db, U+643a, U+65bd, U+671d, U+68ee, U+6982, U+6b73, U+6bd4, U+6d88, U+7570, U+7b11, U+7d76, U+8077, U+8217, U+8c37, U+8c61, U+8cc7, U+8d85, U+901f, U+962a, U+9802, U+9806, U+9854, U+98f2, U+9928, U+99c5, U+9ed2; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-119.woff2") format("woff2"); font-display: swap; unicode-range: U+20, U+2027, U+3001-3002, U+3041-307f, U+3081-308f, U+3091-3093, U+3099-309a, U+309d-309e, U+30a1-30e1, U+30e3-30ed, U+30ef-30f0, U+30f2-30f4, U+30fb-30fe, U+ff0c, U+ff0e; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-109.woff2") format("woff2"); font-display: swap; unicode-range: U+266a, U+4f11, U+533a, U+5343, U+534a, U+53cd, U+5404, U+56f3, U+5b57-5b58, U+5bae, U+5c4a, U+5e0c, U+5e2f, U+5eab, U+5f35, U+5f79, U+614b, U+6226, U+629e, U+65c5, U+6625, U+6751, U+6821, U+6b69, U+6b8b, U+6bce, U+6c42, U+706b, U+7c21, U+7cfb, U+805e, U+80b2, U+82b8, U+843d, U+8853, U+88c5, U+8a3c, U+8a66, U+8d8a, U+8fba, U+9069, U+91cf, U+9752, U+975e, U+9999, U+ff0f-ff10, U+ff14-ff15; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-115.woff2") format("woff2"); font-display: swap; unicode-range: U+7c, U+3080, U+4ee5, U+5148, U+516c, U+521d, U+5225, U+529b, U+52a0, U+53ef, U+56de, U+56fd, U+5909, U+591a, U+5b66, U+5b9f, U+5bb6, U+5bfe, U+5e73, U+5e83, U+5ea6, U+5f53, U+6027, U+610f, U+6210, U+6240, U+660e, U+66f4, U+66f8, U+6709, U+6771, U+697d, U+69d8, U+6a5f, U+6c34, U+6cbb, U+73fe, U+756a, U+7684, U+771f, U+793a, U+7f8e, U+898f, U+8a2d, U+8a71, U+8fd1, U+9078, U+9577, U+96fb, U+ff5e; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-116.woff2") format("woff2"); font-display: swap; unicode-range: U+a9, U+3010-3011, U+30e2, U+4e0b, U+4eca, U+4ed6, U+4ed8, U+4f53, U+4f5c, U+4f7f, U+53d6, U+540d, U+54c1, U+5730, U+5916, U+5b50, U+5c0f, U+5f8c, U+624b, U+6570, U+6587, U+6599, U+691c, U+696d, U+6cd5, U+7269, U+7279, U+7406, U+767a-767b, U+77e5, U+7d04, U+7d22, U+8005, U+80fd, U+81ea, U+8868, U+8981, U+89a7, U+901a, U+9023, U+90e8, U+91d1, U+9332, U+958b, U+96c6, U+9ad8, U+ff1a, U+ff1f; }
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-jp-117.woff2") format("woff2"); font-display: swap; unicode-range: U+4e, U+a0, U+3000, U+300c-300d, U+4e00, U+4e0a, U+4e2d, U+4e8b, U+4eba, U+4f1a, U+5165, U+5168, U+5185, U+51fa, U+5206, U+5229, U+524d, U+52d5, U+5408, U+554f, U+5831, U+5834, U+5927, U+5b9a, U+5e74, U+5f0f, U+60c5, U+65b0, U+65b9, U+6642, U+6700, U+672c, U+682a, U+6b63, U+6c17, U+7121, U+751f, U+7528, U+753b, U+76ee, U+793e, U+884c, U+898b, U+8a18, U+9593, U+95a2, U+ff01, U+ff08-ff09; }
+
+:root {
+  --nw-font: "Avenir Next", "Hiragino Sans", "Helvetica Neue", system-ui, sans-serif;
+  --nw-cond: "Avenir Next Condensed", "Avenir Next", "Hiragino Sans", "Helvetica Neue", sans-serif;
+  --nw-mono: "DotGothic16", "SF Mono", ui-monospace, Menlo, monospace;
+  --wd-dot: "DotGothic16", "Hiragino Sans", ui-monospace, monospace;
+  --wd-jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Avenir Next", sans-serif;
+  /* VFD phosphor, sampled */
+  --vf: #d2f7f5; --vf-b: #3aa6c4; --vf-f: #006090; --ghost: #2b2626;
+  --vf-glow: 0 0 1px var(--vf), 0 0 6px var(--vf-b), 0 0 14px var(--vf-f);
+  /* Warm light is filtered VFD phosphor (round 4, Ra: a full-saturation red isn't a colour a VFD can make).
+     Sampled from Ra's references: a supplier's red display (core #c2463c), a tape deck's red overload marks
+     and amber spectrum analyzer (core ~#fbcf74). */
+  --am: #e3a03c; --am-core: #fff0cc; --am-glow: 0 0 1px #fff0cc, 0 0 6px #f2bb5c, 0 0 14px #e3a03c;
+  --rd: #c8432c; --rd-core: #ffc6b4; --rd-glow: 0 0 1px #ffc6b4, 0 0 6px #e8583a, 0 0 14px #c8432c;
+  /* the ground and the glass */
+  --wd-night: #08090b; --wd-night-2: #0d0f12;
+  --wd-glass: #030405;
+  --wd-wires: repeating-linear-gradient(180deg, transparent 0 9px, rgb(255 255 255 / .045) 9px 10px);
+  --wd-well: var(--wd-wires), radial-gradient(130% 120% at 50% 0%, #0c1216, var(--wd-glass) 70%);
+  --wd-edge: inset 0 0 0 0 transparent; /* no highlight edges: one screen, divided by hairline seams */
+  --wd-sunk: inset 0 1px 3px rgb(0 0 0 / .9), inset 0 0 0 1px rgb(0 0 0 / .8), 0 1px 0 rgb(255 255 255 / .06);
+  --nw-seam: #1b1e23;
+  --nw-surface: var(--wd-night);
+  --nw-sunk: var(--wd-glass);
+  --nw-ink: #c4cdd1;
+  --nw-ink-2: #7f8b92;
+  --nw-hover: rgb(255 255 255 / .05);
+  --nw-awake: var(--vf); --nw-belled: var(--am); --nw-folding: #9fd8e6; --nw-sleeping: #3d4a55;
+  --nw-orphaned: #e78d5e; /* orange filter, sampled (supplier photo core) */ --nw-failed: var(--rd); --nw-ok: #7f9fb0; --nw-manual: #b9c3e6; --nw-warn: var(--am);
+  --nw-tip-bg: #0b0d10; --nw-tip-ink: #d3dcdf;
+}
+
+/* ---- minimal's layout (generated: edit minimal/skin.css, then run build_skins.py) ---- */
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--nw-ink); font: 13px/1.4 var(--nw-font); }   /* no background: the window is transparent */
+code, time { font-family: var(--nw-mono); font-size: .92em; }
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3, h4 { font-weight: 600; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.nw-icon { width: 16px; height: 16px; flex: none; vertical-align: -3px; overflow: visible; }
+
+/* tips */
+[data-tip] { position: relative; }
+[data-tip]:hover::after, html[data-tips="1"] .nw-lane[data-lane="fable"] [data-part="throughput"]::after {
+  content: attr(data-tip); position: absolute; z-index: 20; left: 50%; bottom: calc(100% + 6px); translate: -50% 0;
+  width: max-content; max-width: 240px; padding: 5px 8px; border-radius: 6px;
+  background: var(--nw-tip-bg); color: var(--nw-tip-ink); font: 12px/1.35 var(--nw-font); pointer-events: none;
+}
+[data-tip][data-tip-pos="below"]:hover::after { bottom: auto; top: calc(100% + 6px); }
+/* A tip slides to stay inside its card (runtime sets data-tip-align and --tip-dx, 10/9). */
+[data-tip][data-tip-align="shift"]:hover::after { left: var(--tip-dx, 0px); right: auto; translate: 0 0; }
+
+/* ---------- the rack ---------- */
+/* Every module: a surface plus a 1px outline that lands in the 1px gap. */
+.nw-head, .nw-controls, .nw-timeline, .nw-log, .nw-lane > header, .nw-lane [data-part="body"] > *, .nw-alarm, .nw-confirm, .nw-settings, .nw-glyphs,
+.nw-add > [data-part="add"], .nw-add [data-part="add-form"] {
+  background: var(--nw-surface); outline: 1px solid var(--nw-seam);
+}
+.nw-app {
+  /* Five columns, shared with the lanes below (subgrid), so the panel row
+     lines up with the lane columns: controls over lane 1, the timeline over
+     lanes 2-3, the log over lane 4 and the add rail. */
+  --row: "controls controls controls controls controls";
+  display: grid; gap: 1px; width: max-content; align-items: start;
+  grid-template-columns: var(--nw-col1, var(--nw-lane-w, 236px)) repeat(3, var(--nw-lane-w, 236px)) var(--nw-rail-w, 44px);
+  grid-template-areas: "head head head head head" "alarms alarms alarms alarms alarms" var(--row) "lanes lanes lanes lanes lanes";
+  filter: drop-shadow(0 14px 30px rgb(0 0 0 / .28)) drop-shadow(0 2px 4px rgb(0 0 0 / .12));
+}
+.nw-app[data-show-controls="true"][data-show-timeline="true"][data-show-log="true"]  { --row: "controls timeline timeline log log"; }
+.nw-app[data-show-controls="true"][data-show-timeline="true"][data-show-log="false"] { --row: "controls timeline timeline timeline timeline"; }
+.nw-app[data-show-controls="true"][data-show-timeline="false"][data-show-log="true"] { --row: "controls log log log log"; }
+.nw-app[data-show-controls="false"][data-show-timeline="true"][data-show-log="true"] { --row: "timeline timeline timeline log log"; }
+.nw-app[data-show-controls="false"][data-show-timeline="true"][data-show-log="false"] { --row: "timeline timeline timeline timeline timeline"; }
+.nw-app[data-show-controls="false"][data-show-timeline="false"][data-show-log="true"] { --row: "log log log log log"; }
+/* All three panels hidden: NO panel row. An empty string is not a valid grid row, and it voided the
+   whole grid-template-areas (the app jumped right and the lanes piled over the head; found 10/6). */
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-controls="false"][data-show-timeline="false"][data-show-log="false"] { grid-template-areas: "head head head head head" "alarms alarms alarms alarms alarms" "lanes lanes lanes lanes lanes"; }
+.nw-head { grid-area: head; } .nw-app > .nw-alarms { grid-area: alarms; } .nw-lanes { grid-area: lanes; }
+.nw-controls { grid-area: controls; } .nw-timeline { grid-area: timeline; } .nw-log { grid-area: log; }
+.nw-app[data-show-controls="false"] .nw-controls, .nw-app[data-show-timeline="false"] .nw-timeline, .nw-app[data-show-log="false"] .nw-log { display: none; }
+.nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app { grid-template-columns: var(--nw-stack-w, 380px); grid-template-areas: "head" "alarms" "controls" "timeline" "log" "lanes"; }
+.nw-gallery { display: none; }
+.nw-alarms:empty { display: none; }
+
+/* ---------- head: the drag handle and the menu ---------- */
+.nw-head { position: relative; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px; cursor: grab; user-select: none; }
+.nw-head [data-part="title"] { font-size: 13px; letter-spacing: -.01em; }
+.nw-head [data-part="schedule"] { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--nw-ink-2); }
+.nw-head [data-part="schedule"] time { margin-right: 6px; }
+.nw-head [data-part="clock"] { color: var(--nw-ink-2); margin-right: 4px; }
+.nw-head > button { display: grid; place-items: center; width: 28px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--nw-ink-2); }
+.nw-head > button:hover, .nw-head > button[aria-expanded="true"] { background: var(--nw-hover); color: var(--nw-ink); }
+.nw-app[data-layout="stack"] .nw-head [data-part="schedule"], html[data-surface="popover"] .nw-head [data-part="schedule"] { display: none; }
+.nw-app[data-layout="stack"] .nw-head [data-part="clock"], html[data-surface="popover"] .nw-head [data-part="clock"] { margin-left: auto; }
+
+.nw-head [data-part="view-menu"] { display: none; position: absolute; z-index: 30; right: 34px; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
+  min-width: 230px; background: var(--nw-surface); border: 1px solid var(--nw-seam); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / .18); cursor: default; }
+.nw-head [data-part="view-menu"][data-open="true"] { display: block; }
+.nw-head [data-part="view-menu"] li[role="separator"] { height: 1px; margin: 4px 6px; background: var(--nw-seam); }
+.nw-head [data-part="view-menu"] label, .nw-head [data-part="view-menu"] button {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 5px; background: none; text-align: left; font-size: 12.5px; }
+.nw-head [data-part="view-menu"] label:hover, .nw-head [data-part="view-menu"] button:hover { background: var(--nw-hover); }
+.nw-head [data-part="view-menu"] input { margin: 0; accent-color: var(--nw-awake); }
+.nw-head [data-part="view-menu"] [role="menuitemradio"] { padding-left: 32px; color: var(--nw-ink-2); }
+.nw-head [data-part="view-menu"] [role="menuitemradio"][data-view="layout"] { padding-left: 8px; }
+.nw-head [data-part="view-menu"] [role="menuitemradio"] input { width: 13px; height: 13px; }
+.nw-head [data-part="view-menu"] label:has(input:checked) { color: var(--nw-ink); }
+.nw-head [data-part="view-menu"] .nw-icon { color: var(--nw-ink-2); }
+/* v0.8: the skin group's heading, a label, not an item */
+.nw-head [data-part="view-menu"] :is([data-part="skin-heading"], [data-part="theme-heading"]) { display: flex; align-items: center; gap: 8px; padding: 5px 8px 2px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--nw-ink-2); }
+
+.nw-glyph { --g: 14px; width: var(--g); height: var(--g); display: inline-block; border-radius: 50%; position: relative; flex: none; background: #f2b630; }
+.nw-glyph[data-phase="night"] { background: var(--nw-ink); -webkit-mask: radial-gradient(circle at 70% 35%, transparent 42%, #000 43%); mask: radial-gradient(circle at 70% 35%, transparent 42%, #000 43%); }
+.nw-glyph[data-phase="belled"] { background: var(--nw-belled); }
+.nw-glyph[data-phase="alarm"]::before { content: ""; position: absolute; right: -2px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--nw-failed); box-shadow: 0 0 0 2px var(--nw-surface); }
+.nw-glyph[data-phase="down"] { background: transparent; box-shadow: inset 0 0 0 2px var(--nw-ink-2); }
+
+/* ---------- lanes: columns (row) or rows (stack) ---------- */
+.nw-lanes { display: grid; gap: inherit; align-items: start; grid-template-columns: subgrid; }
+.nw-app:is([data-layout="stack"], [data-layout="column"]) .nw-lanes, html[data-surface="popover"] .nw-lanes { grid-template-columns: var(--nw-stack-w, 380px); }
+
+.nw-lane { --state: var(--nw-awake); display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nw-lane[data-state="belled"]   { --state: var(--nw-belled); }
+.nw-lane[data-state="folding"]  { --state: var(--nw-folding); }
+.nw-lane[data-state="sleeping"] { --state: var(--nw-sleeping); }
+.nw-lane[data-state="orphaned"] { --state: var(--nw-orphaned); }
+.nw-lane[data-state="failed"]   { --state: var(--nw-failed); }
+.nw-lane[data-state="down"]     { --state: var(--nw-ink-2); }
+.nw-lane [data-part="body"] { display: flex; flex-direction: column; gap: 1px; }
+.nw-lane[data-open="false"] [data-part="body"] { display: none; }
+
+/* header: the toggle. Name row on top; when closed, a glance row under it. */
+.nw-lane > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "av id state tog" "glance glance glance glance";
+  align-items: center; column-gap: 8px; padding: 9px 6px 9px 12px; cursor: pointer;
+  box-shadow: inset 0 3px 0 var(--state); background: color-mix(in srgb, var(--state) 6%, var(--nw-surface)) !important; }
+.nw-lane > header:hover { background: color-mix(in srgb, var(--state) 10%, var(--nw-surface)) !important; }
+/* Both entries are (0,2,0): an :is() takes its most specific entry's weight, and a heavier persona entry here
+   out-ranked every theme's avatar rule, cards included (caught 10/7 by measuring). */
+:is(.nw-lane [data-part="avatar"], .nw-persona [data-part="persona-avatar"]) { grid-area: av; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #fff; background: var(--state); }
+.nw-lane [data-part="ident"] { grid-area: id; display: grid; min-width: 0; line-height: 1.2; }
+.nw-lane [data-part="name"] { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-lane [data-part="model"] { color: var(--nw-ink-2); font-size: 12px; white-space: nowrap; }
+.nw-lane [data-part="state"] { grid-area: state; display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--state); white-space: nowrap; }
+.nw-lane [data-part="state"] i { width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
+.nw-lane[data-state="awake"] [data-part="state"] i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--state) 25%, transparent); }
+.nw-lane[data-state="waking"] [data-part="state"] i { background: transparent; box-shadow: inset 0 0 0 2px var(--state); }
+.nw-lane[data-state="awake"]:not([data-stage]) [data-part="state"] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.nw-lane [data-part="toggle"] { grid-area: tog; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--nw-ink-2); }
+.nw-lane[data-open="true"] [data-part="toggle"] .nw-icon { rotate: 180deg; }
+
+.nw-lane [data-part="glance"] { grid-area: glance; display: none; align-items: center; gap: 6px; margin-top: 7px; color: var(--nw-ink-2); font-size: 12px; }
+.nw-lane[data-open="false"] [data-part="glance"] { display: flex; align-self: end; }
+.nw-app:not([data-layout="stack"], [data-layout="column"]) .nw-lane[data-open="false"] > header { min-height: var(--nw-closed-h, 100px); grid-template-rows: auto 1fr; }
+.nw-lane [data-part="mini"] { position: relative; flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--nw-ink-2) 18%, transparent); overflow: hidden; }
+.nw-lane [data-part="mini"]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(min(var(--fill), 1) * 100%); background: var(--state); }
+.nw-lane [data-part="mini"][data-level="high"]::before { background: var(--nw-warn); }
+.nw-lane [data-part="mini"][data-level="over"]::before { background: var(--nw-failed); }
+.nw-lane [data-part="glance"] .nw-icon { width: 13px; height: 13px; margin-left: 4px; }
+.nw-lane [data-part="glance"] time { color: var(--nw-ink); }
+
+/* body slots */
+/* The deck clocks, time up and time to the bell, centred as a pair (Ra, 10/7). */
+.nw-lane [data-part="facts"] { list-style: none; margin: 0; padding: 8px 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 22px; color: var(--nw-ink-2); font-size: 12px; }
+.nw-lane [data-part="facts"] li { display: inline-flex; align-items: center; gap: 4px; }
+.nw-lane [data-part="next"], .nw-lane [data-part="midday"] { color: var(--nw-ink); }
+.nw-lane [data-part="meters"] { display: grid; gap: 7px; padding: 9px 12px 10px; }
+/* Both meters speak one language: icon, a 14px sunk track with a 2px inset
+   fill in the lane's colour, a mono readout in a fixed column. Context fills
+   left to right; throughput fills as columns. */
+.nw-lane :is([data-part="context"], [data-part="throughput"]) { --meter: var(--state); display: grid; grid-template-columns: 16px minmax(0, 1fr) 38px; align-items: center; gap: 7px; color: var(--nw-ink-2); }
+.nw-lane :is([data-part="context"] [data-part="bar"], [data-part="throughput"] svg:not(.nw-icon)) {
+  height: 14px; width: 100%; border-radius: 4px; background: var(--nw-sunk); box-shadow: inset 0 0 0 1px var(--nw-seam); }
+.nw-lane [data-part="context"] [data-part="bar"] { position: relative; overflow: hidden; }
+.nw-lane [data-part="context"] [data-part="bar"]::before { content: ""; position: absolute; inset: 2px auto 2px 2px; border-radius: 2px; width: calc(min(var(--fill), 1) * (100% - 4px)); background: var(--meter); }
+.nw-lane [data-part="context"][data-level="high"] { --meter: var(--nw-warn); color: var(--nw-warn); }
+/* v0.9: the bar fills against the model's window; the fold target is a tick (--target, 0..1) */
+.nw-lane [data-part="context"] [data-part="bar"]::after { content: ""; position: absolute; top: 1px; bottom: 1px; width: 2px; border-radius: 1px;
+  left: calc(2px + min(var(--target, 1), 1) * (100% - 4px) - 1px); background: var(--nw-ink); opacity: .55; }
+.nw-lane [data-part="mini"]::after { content: ""; position: absolute; top: 0; bottom: 0; width: 2px; left: calc(min(var(--target, 1), 1) * 100% - 1px); background: var(--nw-ink); opacity: .45; }
+.nw-lane [data-part="context"][data-level="over"] { --meter: var(--nw-failed); color: var(--nw-failed); }
+.nw-lane [data-part="throughput"] svg:not(.nw-icon) { padding: 2px; overflow: hidden; }
+.nw-lane [data-part="throughput"] polyline { display: none; }
+.nw-lane [data-part="throughput"] rect { fill: var(--meter); }
+.nw-lane :is([data-part="context"], [data-part="throughput"]) [data-part="value"] { font: 11px var(--nw-mono); text-align: right; white-space: nowrap; }
+
+/* alert slot */
+.nw-alert { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: start; align-content: start; padding: 10px 12px; background: color-mix(in srgb, var(--nw-failed) 9%, var(--nw-surface)) !important; box-shadow: inset 3px 0 0 var(--nw-failed); }
+.nw-alert > .nw-icon { color: var(--nw-failed); grid-row: span 2; margin-top: 1px; }
+/* The amber tier (Ra, 10/12): important, not urgent. The same card in the warn colour. */
+.nw-alert[data-level="warn"] { background: color-mix(in srgb, var(--nw-warn) 10%, var(--nw-surface)) !important; box-shadow: inset 3px 0 0 var(--nw-warn); }
+.nw-alert[data-level="warn"] > .nw-icon { color: var(--nw-warn); }
+.nw-alert [data-part="title"] { font-weight: 600; }
+.nw-alert [data-part="time"] { color: var(--nw-ink-2); grid-column: 3; grid-row: 1; }
+.nw-alert [data-part="cause"] { grid-column: 2 / 4; color: var(--nw-ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.nw-alarm [data-part="fixes"] { grid-column: 1 / -1; }
+/* The fixes and "Got it" share one row, matched (Ra, 10/9: they sat offset and looked unrelated). With many fixes the
+   row wraps inside its two columns and "Got it" stays at the bottom right. */
+.nw-alert [data-part="fixes"] { grid-column: 1 / 3; }
+.nw-alert [data-part="fixes"], .nw-alarm [data-part="fixes"] { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+[data-part="fix"] { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--nw-seam); background: var(--nw-surface); font-size: 12px; white-space: nowrap; }
+[data-part="fix"]:first-child { background: var(--nw-failed-fill, var(--nw-failed)); border-color: var(--nw-failed-fill, var(--nw-failed)); color: #fff; font-weight: 600; }
+.nw-alert[data-level="warn"] [data-part="fix"]:first-child { background: color-mix(in srgb, var(--nw-warn) 78%, #000); border-color: color-mix(in srgb, var(--nw-warn) 78%, #000); } /* the amber tier's first fix is amber, not red (10/12) */
+.nw-alert [data-part="ack"] { grid-column: 3; align-self: end; justify-self: end; display: inline-flex; gap: 5px; align-items: center; margin-top: 6px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--nw-seam); background: var(--nw-surface); color: var(--nw-ink); font-size: 12px; white-space: nowrap; }
+/* "Got it" hides it on this screen (the runtime's promise; Ra, 10/7: it only dimmed, and looked stuck). The house
+   still knows: the log keeps the event, and a new episode shows again. */
+.nw-alert[data-acked="true"] { display: none; }
+
+/* actions slot */
+.nw-lane [data-part="actions"] { display: flex; gap: 2px; padding: 4px 6px; }
+.nw-lane [data-part="actions"] button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--nw-ink-2); }
+.nw-lane [data-part="actions"] button:hover { background: var(--nw-hover); color: var(--nw-ink); }
+.nw-lane [data-part="actions"] button[aria-disabled="true"] { opacity: .3; cursor: default; }
+.nw-lane [data-part="actions"] button[data-danger="true"]:not([aria-disabled="true"]):hover { color: var(--nw-failed); }
+.nw-lane [data-part="actions"] button[data-action="lane-settings"] { margin-left: auto; }
+.nw-lane [data-part="actions"] button[aria-expanded="true"] { background: var(--nw-sunk); color: var(--nw-ink); box-shadow: inset 0 0 0 1px var(--nw-seam); }
+
+/* settings slot, unfolding under the actions */
+.nw-lane [data-part="settings"][data-open="false"] { display: none; }
+.nw-lane [data-part="settings"], .nw-add [data-part="add-form"] { display: grid; gap: 6px; padding: 10px 12px; background: var(--nw-sunk) !important; }
+.nw-lane [data-part="settings"] label, .nw-add label { display: flex; align-items: center; gap: 6px; color: var(--nw-ink-2); font-size: 12px; }
+/* A form row the runtime hides (the other runtime's models, the adopt row) stays hidden: display: flex above would
+   otherwise beat the browser's own [hidden] rule (seen in a still, 11/25). */
+.nw-add label[hidden] { display: none; }
+.nw-lane [data-part="settings"] label > span, .nw-add label > span { width: 56px; flex: none; }
+.nw-lane [data-part="settings"] select, .nw-lane [data-part="settings"] input:not([type="checkbox"]), .nw-add select, .nw-add input:not([type="checkbox"]) {
+  flex: 1; min-width: 0; width: 100%; padding: 3px 6px; border: 1px solid var(--nw-seam); border-radius: 5px; background: var(--nw-surface); color: var(--nw-ink); font-size: 12px; }
+.nw-lane [data-part="settings"] input[type="number"] { flex: 0 0 64px; }
+.nw-lane [data-part="settings"] label i { font-style: normal; }
+.nw-lane [data-part="settings"] [data-part="armed"] > span, .nw-add [data-part="armed"] > span { width: auto; flex: 1; }
+[data-part="buttons"] { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+:is([data-part="buttons"], [data-part="session-row"]) button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 6px; border: 1px solid var(--nw-seam); background: var(--nw-surface); font-size: 12px; }
+[data-part="buttons"] button[data-primary="true"] { background: var(--nw-awake-fill, var(--nw-awake)); border-color: var(--nw-awake-fill, var(--nw-awake)); color: #fff; font-weight: 600; }
+[data-part="buttons"] button[data-danger="true"] { margin-right: auto; color: var(--nw-failed); }
+
+/* add slot: a rail that unfolds into a form */
+.nw-add { --state: var(--nw-ink-2); }
+.nw-add > [data-part="add"] { display: grid; place-items: center; align-content: center; gap: 6px; border: 0; color: var(--nw-ink-2); padding: 6px 10px; gap: 4px; height: var(--nw-closed-h, 100px); }
+.nw-add > [data-part="add"]:hover { background: var(--nw-hover) !important; color: var(--nw-ink); }
+.nw-add[data-open="false"] > [data-part="add"] span { writing-mode: vertical-rl; white-space: nowrap; font-size: 12px; letter-spacing: .02em; }
+.nw-add[data-open="false"] [data-part="add-form"] { display: none; }
+/* Closed, the add slot is always the narrow rail that sits after the last lane,
+   however many lanes there are (Ra, 10/6: a lane-wide button with sideways
+   text read as broken). Open, it takes a full lane's width for its form. */
+.nw-app:not([data-layout="stack"], [data-layout="column"]) .nw-lanes .nw-add[data-open="false"] { justify-self: start; width: var(--nw-rail-w, 44px); }
+.nw-add[data-open="true"] > [data-part="add"] { grid-auto-flow: column; justify-content: start; height: auto; padding: 10px 12px; font-weight: 600; color: var(--nw-ink); box-shadow: inset 0 3px 0 var(--nw-awake); }
+.nw-add[data-open="true"] [data-part="add-form"] { grid-template-columns: minmax(0, 1fr); }
+.nw-app:is([data-layout="stack"], [data-layout="column"]) .nw-add[data-open="false"] > [data-part="add"], html[data-surface="popover"] .nw-add[data-open="false"] > [data-part="add"] { grid-auto-flow: column; justify-content: center; height: auto; padding: 8px; }
+.nw-app:is([data-layout="stack"], [data-layout="column"]) .nw-add[data-open="false"] > [data-part="add"] span, html[data-surface="popover"] .nw-add[data-open="false"] > [data-part="add"] span { writing-mode: horizontal-tb; }
+
+/* ---------- app-level alarm row ---------- */
+.nw-alarm { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 10px 14px; background: color-mix(in srgb, var(--nw-failed) 9%, var(--nw-surface)) !important; box-shadow: inset 3px 0 0 var(--nw-failed); }
+.nw-alarm > .nw-icon { color: var(--nw-failed); grid-row: span 2; }
+.nw-alarm [data-part="title"] { font-weight: 600; }
+.nw-alarm [data-part="cause"] { color: var(--nw-ink-2); font-size: 12px; }
+
+/* ---------- confirm ---------- */
+.nw-confirm { padding: 14px; display: grid; gap: 10px; }
+.nw-confirm [data-part="title"] { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.nw-confirm [data-part="body"] { color: var(--nw-ink-2); }
+.nw-confirm button[data-danger="true"] { margin-right: 0; background: var(--nw-failed-fill, var(--nw-failed)); border-color: var(--nw-failed-fill, var(--nw-failed)); color: #fff; font-weight: 600; }
+
+/* ---------- the deck: controls for every lane ---------- */
+/* The core module (Ra, 10/5): head + deck + timeline + log. The timeline
+   sets the row's height; the deck stretches to it (its readout grows), and
+   the log contributes no height of its own and scrolls inside the row. */
+.nw-controls { display: grid; grid-template-rows: 1fr auto; gap: 8px; padding: 10px 12px; align-self: stretch; }
+.nw-controls [data-part="display"] { display: grid; gap: 2px; align-content: space-between; padding: 8px 10px; border-radius: 6px; background: var(--nw-sunk); box-shadow: inset 0 0 0 1px var(--nw-seam); }
+.nw-controls [data-part="summary"] { font-size: 13px; } .nw-controls [data-part="summary"] b { font: 600 15px var(--nw-mono); margin-right: 2px; }
+.nw-controls [data-part="next"] { font-size: 12px; color: var(--nw-ink-2); } .nw-controls [data-part="next"] time { color: var(--nw-ink); }
+.nw-controls [data-part="counts"] { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--nw-ink-2); }
+.nw-controls [data-part="counts"]:empty { display: none; }
+.nw-controls [data-part="counts"] li { --c: var(--nw-awake); display: inline-flex; align-items: center; gap: 4px; }
+.nw-controls [data-part="counts"] li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.nw-controls [data-part="counts"] li[data-state="sleeping"] { --c: var(--nw-sleeping); } .nw-controls [data-part="counts"] li[data-state="failed"] { --c: var(--nw-failed); }
+.nw-controls [data-part="counts"] b { font: 600 11.5px var(--nw-mono); color: var(--nw-ink); }
+/* The big button, then 40px per small one: two or three buttons (Sleep all takes the big slot when every lane is awake). */
+/* (Ra, 10/7) The big button keeps one size instead of stretching, and the space after the small ones stays empty for buttons to come. */
+/* The transport is the music player (Ra, 10/7): play, pause, stop, the nightly repeat, then the panel toggles, every
+   button the same square, in one row that wraps when the deck runs out of room. */
+.nw-controls [data-part="transport"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; }
+.nw-controls [data-part="transport"] > button { flex: none; width: 34px; height: 34px; padding: 0; }
+.nw-controls [data-part="transport"] > [data-part="primary"] { width: auto; }
+.nw-controls [data-part="transport"] [data-part="primary"] { white-space: nowrap; padding-inline: 11px 13px; }
+.nw-controls [data-part="transport"] button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; border-radius: 7px; border: 1px solid var(--nw-seam); background: var(--nw-surface); color: var(--nw-ink); }
+.nw-controls [data-part="transport"] button:hover { background: var(--nw-hover); }
+.nw-controls [data-part="primary"] { background: var(--nw-awake-fill, var(--nw-awake)) !important; border-color: var(--nw-awake-fill, var(--nw-awake)) !important; color: #fff !important; font-weight: 600; }
+.nw-controls[data-setup="true"] [data-part="primary"] { background: var(--nw-ok-fill, var(--nw-ok)) !important; border-color: var(--nw-ok-fill, var(--nw-ok)) !important; }
+.nw-controls [data-part="transport"] button[data-danger="true"]:hover { color: var(--nw-failed); }
+.nw-controls button[aria-disabled="true"] { opacity: .35; cursor: default; }
+.nw-controls :is([data-part="toggles"], [data-part="transport"]) button[aria-pressed="true"] { color: var(--nw-awake); background: color-mix(in srgb, var(--nw-awake) 10%, transparent); }
+/* alone on its row (timeline and log hidden): a horizontal transport bar.
+   Keyed off the app's view attributes: a container query can't restyle its own container. */
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-timeline="false"][data-show-log="false"] .nw-controls > * { min-width: 0; }
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-timeline="false"][data-show-log="false"] .nw-controls { grid-template-columns: minmax(0, 1fr) max-content; grid-template-rows: auto; align-items: center; }
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-timeline="false"][data-show-log="false"] .nw-controls [data-part="display"] { grid-template-columns: auto auto 1fr; align-items: baseline; column-gap: 14px; padding: 6px 10px; }
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-timeline="false"][data-show-log="false"] .nw-controls [data-part="counts"] { margin: 0; justify-content: end; }
+
+
+/* ---------- timeline + log: docked between the head and the lanes ---------- */
+.nw-timeline, .nw-log { padding: 10px 14px; display: grid; gap: 8px; align-content: start; align-self: stretch; }
+.nw-timeline { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.nw-timeline > :not([data-part="heading"], [data-part="range"]) { grid-column: 1 / -1; }
+.nw-timeline [data-part="range"] { display: flex; padding: 2px; gap: 2px; border-radius: 6px; background: var(--nw-sunk); box-shadow: inset 0 0 0 1px var(--nw-seam); }
+.nw-timeline [data-part="range"] button { border: 0; border-radius: 4px; padding: 1px 7px; background: none; font: 11px var(--nw-mono); color: var(--nw-ink-2); }
+.nw-timeline [data-part="range"] button[aria-checked="true"] { background: var(--nw-surface); color: var(--nw-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12), inset 0 0 0 1px var(--nw-seam); }
+.nw-timeline [data-part="heading"], .nw-log [data-part="heading"] { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--nw-ink-2); }
+.nw-timeline [data-part="heading"] span { font-weight: 400; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.nw-timeline { --edge: 22px; }   /* right inset: room for the ×3 badges and lane chips that hang off a node */
+.nw-timeline [data-part="axis"] { position: relative; height: 12px; margin: 0 var(--edge) 0 44px; color: var(--nw-ink-2); font: 10px var(--nw-mono); }
+.nw-timeline [data-part="axis"] span { position: absolute; left: calc(var(--t) * 100%); transform: translateX(-50%); }
+.nw-app[data-timeline-mode="expanded"] .nw-strip[data-mode="compressed"], .nw-app[data-timeline-mode="compressed"] .nw-strip[data-mode="expanded"] { display: none; }
+/* activity: every lane's output on the same axis as the strips, so the night reads as a shape */
+.nw-timeline [data-part="activity"] { --act: var(--nw-awake); position: relative; height: 54px; margin: 6px var(--edge) 0 44px; }
+.nw-timeline [data-part="activity"]::before { content: "output"; position: absolute; left: -44px; bottom: 0; font-size: 11px; color: var(--nw-ink-2); }
+.nw-timeline [data-part="activity"] svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.nw-timeline [data-part="activity"] [data-part="grid"] line { stroke: var(--nw-seam); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 3; }
+.nw-timeline [data-part="activity"] [data-part="fill-top"] { stop-color: var(--act); stop-opacity: .32; }
+.nw-timeline [data-part="activity"] [data-part="fill-bottom"] { stop-color: var(--act); stop-opacity: 0; }
+.nw-timeline [data-part="activity"] [data-part="line"] { fill: none; stroke: var(--act); stroke-width: 1.75; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.nw-timeline [data-part="activity"] [data-part="bars"] { display: none; }
+.nw-timeline :is([data-part="activity"], [data-part="sleep-bands"]) [data-part="sleep"] { position: absolute; top: 0; bottom: 0; left: calc(var(--from) * 100%); width: calc((var(--to) - var(--from)) * 100%);
+  display: grid; place-items: center; font-size: 10.5px; letter-spacing: .04em; color: var(--nw-ink-2); pointer-events: none;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--nw-sleeping) 9%, transparent) 0 4px, transparent 4px 9px); border-radius: 4px; }
+.nw-timeline [data-part="activity"] [data-part="peak"] { position: absolute; left: calc(var(--t) * 100%); bottom: calc(var(--v) * 85% + 4px); translate: -50% 0;
+  padding: 0 4px; border-radius: 4px; font: 600 10px var(--nw-mono); color: var(--act); background: var(--nw-surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--act) 35%, transparent); }
+.nw-timeline [data-part="activity"] [data-part="peak"]::after { content: ""; position: absolute; left: 50%; top: calc(100% + 2px); width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--act); }
+/* The hover cursor (runtime draws it, 10/10): a dot on the curve under the pointer and its rate, anchored at the
+   dot. The label reads upright in Vertical, where the graph itself is turned. */
+.nw-timeline [data-part="activity"][data-cursor] [data-part="peak"] { visibility: hidden; }
+.nw-timeline [data-part="activity"] [data-part="cursor"] { stroke: var(--act); stroke-width: 7; stroke-linecap: round; pointer-events: none; }
+.nw-timeline [data-part="activity"] [data-part="cursor-label"] { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 8px)); padding: 0 4px; border-radius: 4px; font: 600 10px var(--nw-mono); font-variant-numeric: tabular-nums;
+  color: var(--act); background: var(--nw-surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--act) 35%, transparent); }
+.nw-timeline [data-part="activity"] [data-part="cursor-label"][data-turned="true"] { transform-origin: 0 0; transform: rotate(90deg) translate(calc(-100% - 8px), -50%); }
+:is(.nw-timeline, .nw-log) [data-part="empty"] { grid-column: 1 / -1; align-self: center; margin: 0; padding: 18px 8px; text-align: center; font-size: 12.5px; color: var(--nw-ink-2); }
+:is(.nw-timeline, .nw-log) [data-part="empty"][hidden] { display: none; }
+.nw-log[data-empty="true"] [data-part="events"] { display: none; }
+.nw-strip { list-style: none; margin: 0; padding: 0 0 0 44px; position: relative; height: 26px; }
+.nw-strip::before { content: attr(data-label); position: absolute; left: 0; top: 4px; font-weight: 600; font-size: 12px; }
+.nw-strip[data-mode="compressed"] { height: 72px; }
+.nw-strip[data-mode="compressed"]::before { content: "all"; color: var(--nw-ink-2); font-weight: 500; }
+.nw-strip::after { content: ""; position: absolute; left: 44px; right: var(--edge); top: 12px; height: 2px; background: var(--nw-seam); }
+.nw-node { --c: var(--nw-ok); position: absolute; z-index: 1; top: 3px; left: calc(44px + var(--t) * (100% - 44px - var(--edge))); translate: -50% 0;
+  display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--nw-surface); color: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); }
+.nw-node .nw-icon { width: 12px; height: 12px; }
+.nw-node time { display: none; }
+.nw-node [data-part="count"] { position: absolute; top: -9px; right: -10px; font: 600 9px var(--nw-mono); color: var(--c); background: var(--nw-surface); border-radius: 6px; padding: 0 2px; }
+.nw-node [data-part="lanes"] { position: absolute; top: 22px; left: 50%; translate: -50% 0; display: flex; gap: 1px; }
+.nw-node [data-part="lanes"] i { width: 11px; height: 11px; border-radius: 3px; display: grid; place-items: center; font: 700 7.5px var(--nw-font); font-style: normal; color: var(--nw-surface); background: var(--nw-ink-2); }
+.nw-node[data-status="failed"] { --c: var(--nw-failed); } .nw-node[data-status="warn"] { --c: var(--nw-warn); } /* the amber tier's mark (10/12) */ .nw-node[data-alarm="true"] { z-index: 3; } .nw-node[data-status="deferred"] { --c: var(--nw-belled); }
+.nw-node[data-status="pending"] { --c: var(--nw-ink-2); } .nw-node[data-status="manual"] { --c: var(--nw-manual); }
+.nw-node[data-alarm="true"] { background: var(--c); color: #fff; }
+.nw-strip[data-mode="expanded"] .nw-node[data-kind="fold"] { margin-left: 22px; } .nw-strip[data-mode="expanded"] .nw-node[data-kind="close"] { margin-left: 44px; }
+.nw-strip[data-mode="expanded"] .nw-node[data-kind="wake-failed"] { margin-left: 14px; }
+/* Near neighbours stack as beads under the track: width-independent, so the
+   narrow stacked layout can't collide them the way a sideways fan does. */
+.nw-strip[data-mode="compressed"] .nw-node { top: calc(3px + var(--stack) * 23px); }
+.nw-strip[data-mode="compressed"] .nw-node[style*="--stack: 1"], .nw-strip[data-mode="compressed"] .nw-node[style*="--stack: 2"] { box-shadow: inset 0 0 0 1.5px var(--c), 0 -3px 0 -1px var(--nw-seam); }
+.nw-strip[data-mode="compressed"] .nw-node [data-part="lanes"] { top: 4px; left: 23px; translate: none; }
+.nw-node[data-all="true"] [data-part="lanes"] { display: none; }                          /* every lane: no chips needed */
+
+.nw-log { min-width: 0; container-type: inline-size; }
+.nw-app:not([data-layout="stack"], [data-layout="column"]) .nw-log { height: 0; min-height: 100%; grid-template-rows: auto auto minmax(0, 1fr); }
+/* Alone in its row (controls and timeline hidden) the log has no neighbour to
+   borrow a height from, and height 0 collapsed it under the lanes (Ra, 10/6).
+   It sizes itself then, with the stacked layout's events cap. */
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-controls="false"][data-show-timeline="false"] .nw-log { height: auto; min-height: 0; }
+.nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-controls="false"][data-show-timeline="false"] .nw-log [data-part="events"] { max-height: 236px; }
+.nw-app:not([data-layout="stack"], [data-layout="column"]) .nw-log [data-part="events"] { max-height: none; min-height: 0; -webkit-mask: linear-gradient(#000 calc(100% - 22px), transparent); mask: linear-gradient(#000 calc(100% - 22px), transparent); }
+/* narrow log (beside the timeline): icon-only filter chips, names in their
+   tips; descriptions wrap instead of clipping; the tail hash goes */
+@container (max-width: 420px) {
+  .nw-log [data-part="filters"] label { padding: 3px 6px; }
+  .nw-log [data-part="filters"] label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nw-log [data-part="filters"] label:not(:has(input:checked)) { text-decoration: none; opacity: .4; }
+  .nw-log .nw-event [data-part="what"] { white-space: normal; overflow: visible; }
+  .nw-log .nw-event [data-part="tail"] { display: none; }
+}
+.nw-log [data-part="filters"] { display: flex; flex-wrap: wrap; gap: 4px; }
+.nw-log [data-part="filters"] label { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 99px; font-size: 11.5px; color: var(--nw-ink-2);
+  box-shadow: inset 0 0 0 1px var(--nw-seam); cursor: pointer; user-select: none; }
+.nw-log [data-part="filters"] label .nw-icon { width: 13px; height: 13px; }
+.nw-log [data-part="filters"] input { position: absolute; opacity: 0; pointer-events: none; }
+.nw-log [data-part="filters"] label:has(input:checked) { color: var(--nw-ink); background: var(--nw-sunk); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nw-ink-2) 45%, transparent); }
+.nw-log [data-part="filters"] label:not(:has(input:checked)) { text-decoration: line-through; opacity: .7; }
+.nw-log [data-part="events"] { list-style: none; margin: 0; padding: 0; max-height: 236px; overflow: auto; font-size: 12px; }
+.nw-log .nw-day { position: sticky; top: 0; z-index: 1; padding: 4px 0 2px; background: var(--nw-surface); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--nw-ink-2); }
+.nw-event { --c: var(--nw-ok); display: grid; grid-template-columns: 38px 46px 14px minmax(0, 1fr); grid-template-areas: "time lane icon what" ". . . detail"; align-items: center; column-gap: 6px; padding: 3px 0; border-top: 1px solid var(--nw-seam); }
+.nw-event [data-part="time"] { grid-area: time; } .nw-event [data-part="lane"] { grid-area: lane; } .nw-event > .nw-icon { grid-area: icon; } .nw-event [data-part="what"] { grid-area: what; } .nw-event [data-part="detail"] { grid-area: detail; }
+.nw-event[hidden] { display: none; }
+.nw-event[data-status="failed"] { --c: var(--nw-failed); } .nw-event[data-status="warn"] { --c: var(--nw-warn); } .nw-event[data-status="manual"] { --c: var(--nw-manual); }
+.nw-event [data-part="time"] { font: 11px var(--nw-mono); color: var(--nw-ink-2); }
+.nw-event [data-part="lane"] { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.nw-event > .nw-icon { width: 14px; height: 14px; color: var(--c); }
+.nw-event [data-part="what"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-event[data-alarm="true"] [data-part="what"] { color: var(--nw-failed); font-weight: 600; }
+.nw-event [data-part="count"] { font: 600 10px var(--nw-mono); color: var(--c); }
+.nw-event [data-part="detail"] { display: flex; gap: 8px; font: 11px var(--nw-mono); color: var(--nw-ink-2); }
+.nw-event [data-part="kept"] { padding: 0 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--nw-awake) 18%, transparent) calc(var(--kept) * 100%), transparent 0) no-repeat; color: var(--nw-ink); }
+.nw-event[data-level="over"] [data-part="est"] { color: var(--nw-warn); }
+.nw-event[data-reason="emergency"] [data-part="what"]::before { content: "⚡ "; color: var(--nw-orphaned); }
+
+
+/* ---------- fixture-only test sheet ---------- */
+html[data-gallery="1"] .nw-app { grid-template-areas: "head head" "alarms alarms" "timeline log" "lanes lanes" "gallery gallery"; }
+html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-template-columns: repeat(4, var(--nw-lane-w, 236px)); gap: 1px; align-items: start; }
+.nw-gallery > [data-part="heading"] { grid-column: 1 / -1; padding: 8px 14px; outline: 1px solid var(--nw-seam); background: repeating-linear-gradient(-45deg, var(--nw-sunk) 0 8px, var(--nw-surface) 8px 16px); font-size: 12px; color: var(--nw-ink-2); }
+.nw-gallery > .nw-alarms { grid-column: span 2; display: grid; }
+.nw-glyphs { display: flex; gap: 14px; align-items: center; padding: 12px; }
+
+/* v0.9.1: an acked app alarm dims like an acked lane alert (this screen only) */
+.nw-alarm[data-acked="true"] { display: none; }
+
+/* The Remove gate (Ra, 10/6) reads as a sentence, like the armed row, not a short field label. */
+.nw-lane [data-part="settings"] [data-part="confirm-remove"] > span { width: auto; flex: 1; }
+
+/* A disabled button in settings or the add form must LOOK disabled: the gated Remove (and, until
+   saving is wired, Save) read as armed while inert (Ra, 10/6). */
+.nw-app :is([data-part="settings"], [data-part="add-form"]) button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+
+/* Hub design (10/6): the persona leads the model line, quietly, and the
+   global-schedule row reads as a sentence like the armed row. */
+.nw-lane [data-part="model"] [data-part="persona"] { font-weight: 600; opacity: .85; }
+.nw-lane [data-part="settings"] [data-part="global-schedule"] > span { width: auto; flex: 1; }
+.nw-lane [data-part="settings"] input:disabled { opacity: .55; }
+
+/* With the persona leading it, the model line can be long ("Lark · Haiku 4.5"): it truncates before the
+   state badge instead of running under it (10/6). The full text is in the tip. */
+.nw-lane > header [data-part="ident"] { min-width: 0; }
+.nw-lane > header [data-part="model"] { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* App settings panel (10/6): the page places it (viewer chrome); the skin draws it. */
+.nw-settings { display: grid; gap: 12px; padding: 14px 16px;  }
+.nw-settings [data-part="heading"] { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.nw-settings [data-part="heading"] [data-part="close"] { margin-left: auto; border: 0; background: none; color: inherit; cursor: pointer; padding: 2px; opacity: .7; }
+.nw-settings [data-part="heading"] [data-part="close"]:hover { opacity: 1; }
+.nw-settings [data-part="schedule"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.nw-settings [data-part="schedule"] [data-part="label"] { font-weight: 600; }
+.nw-settings [data-part="schedule"] label { display: inline-flex; align-items: center; gap: 5px; }
+.nw-settings [data-part="tz"] { color: var(--nw-ink-2); font-size: 11.5px; }
+.nw-settings table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.nw-settings th { text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--nw-ink-2); padding: 0 6px 4px; }
+.nw-settings td { padding: 5px 6px; border-top: 1px solid var(--nw-seam); }
+.nw-settings td input[type="number"] { width: 64px; }
+.nw-settings [data-part="doctor"] h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12.5px; }
+.nw-settings [data-part="doctor"] ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.nw-settings [data-part="doctor"] li { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.nw-settings [data-part="doctor"] li[data-status="ok"] .nw-icon { color: var(--nw-ok); }
+.nw-settings [data-part="doctor"] li[data-status="warn"] { color: var(--nw-warn); }
+.nw-settings [data-part="doctor"] li[data-status="failed"] { color: var(--nw-failed); font-weight: 600; }
+.nw-settings [data-part="doctor"] li [data-part="fix"] { margin-left: auto; }
+.nw-settings [data-part="buttons"] { display: flex; justify-content: space-between; gap: 8px; }
+.nw-app :is(.nw-settings) button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+
+/* Check again: the nightshift's dry run, verbatim (10/6). */
+.nw-settings [data-part="preflight"] { margin: 8px 0 0; padding: 8px; max-height: 220px; overflow: auto; font: 11px/1.45 ui-monospace, monospace; white-space: pre-wrap; background: rgb(0 0 0 / .06); border-radius: 4px; }
+
+/* ---------- lane creation (10/6): Set up and Add agent's preview ---------- */
+.nw-setup { display: grid; gap: 12px; padding: 14px 16px; background: var(--nw-surface); outline: 1px solid var(--nw-seam); }
+.nw-setup [data-part="heading"] { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.nw-setup [data-part="heading"] [data-part="close"] { margin-left: auto; border: 0; background: none; color: inherit; cursor: pointer; padding: 2px; opacity: .7; }
+.nw-setup [data-part="heading"] [data-part="close"]:hover { opacity: 1; }
+.nw-setup [data-part="progress"] { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: step; font-size: 11.5px; color: var(--nw-ink-2); }
+.nw-setup [data-part="progress"] li { counter-increment: step; flex: 1; padding-top: 5px; border-top: 3px solid var(--nw-seam); }
+.nw-setup [data-part="progress"] li::before { content: counter(step) ". "; }
+.nw-setup:is([data-step="who"], [data-step="import"]) [data-part="progress"] li[data-step="who"],
+.nw-setup[data-step="nights"] [data-part="progress"] li:is([data-step="who"], [data-step="nights"]),
+.nw-setup[data-step="preview"] [data-part="progress"] li { border-top-color: var(--nw-awake); }
+.nw-setup:is([data-step="who"], [data-step="import"]) [data-part="progress"] li[data-step="who"],
+.nw-setup[data-step="nights"] [data-part="progress"] li[data-step="nights"],
+.nw-setup[data-step="preview"] [data-part="progress"] li[data-step="preview"] { color: var(--nw-ink); font-weight: 600; }
+.nw-setup fieldset { gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.nw-setup label { display: flex; align-items: center; gap: 8px; color: var(--nw-ink-2); font-size: 12.5px; }
+.nw-setup label > span { width: 84px; flex: none; }
+.nw-setup label[data-part="about"] { align-items: flex-start; }
+.nw-setup label[data-part="about"] > span { padding-top: 5px; }
+.nw-setup :is(input:not([type="checkbox"]), select, textarea) { flex: 1; min-width: 0; font: inherit; color: var(--nw-ink); background: var(--nw-sunk); border: 1px solid var(--nw-seam); border-radius: 5px; padding: 5px 7px; }
+.nw-setup textarea { resize: vertical; line-height: 1.45; }
+.nw-setup input[type="number"] { flex: none; width: 72px; }
+.nw-setup [data-part="unit"] { width: auto; }
+.nw-setup [data-part="armed"] > span { width: auto; flex: 1; }
+.nw-setup [data-part="schedule"] { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.nw-setup [data-part="schedule"] label { display: inline-flex; }
+.nw-setup [data-part="import-link"], .nw-setup [data-action="check-import"] { justify-self: start; display: inline-flex; align-items: center; gap: 5px;
+  border: 0; background: none; padding: 2px 0; color: var(--nw-awake); font-size: 12.5px; cursor: pointer; }
+.nw-setup [data-part="import-link"]:hover, .nw-setup [data-action="check-import"]:hover { text-decoration: underline; }
+.nw-setup [data-part="hint"] { margin: 0; font-size: 12.5px; color: var(--nw-ink-2); line-height: 1.45; }
+.nw-setup [data-part="found"] { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
+.nw-setup [data-part="found"]:empty { display: none; }
+.nw-setup [data-part="found"] li[data-status="ok"] .nw-icon { color: var(--nw-ok); }
+.nw-setup [data-part="found"] li[data-status="missing"] { color: var(--nw-ink-2); }
+.nw-setup [data-part="found"] li[data-status="failed"] { color: var(--nw-failed); font-weight: 600; }
+.nw-setup [data-part="buttons"] { display: flex; justify-content: flex-end; gap: 6px; }
+.nw-setup [data-part="buttons"] [data-action="setup-back"] { margin-right: auto; }
+:is(.nw-setup, .nw-add) [data-part="error"] { margin: 0; padding: 6px 8px; border-radius: 5px; font-size: 12px; color: var(--nw-failed); background: color-mix(in srgb, var(--nw-failed) 10%, transparent); }
+
+/* The preview: the dry run's steps, verb first, one per line. */
+:is(.nw-setup, .nw-add) [data-step="preview"] h4, .nw-add [data-part="preview"] h4 { margin: 0 0 6px; font-size: 12.5px; }
+:is(.nw-setup, .nw-add) [data-part="steps"] { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 12.5px; }
+:is(.nw-setup, .nw-add) [data-part="steps"] li { display: grid; grid-template-columns: 56px 1fr; gap: 0 8px; align-items: baseline; }
+:is(.nw-setup, .nw-add) [data-part="steps"] li span { grid-column: 2; }
+:is(.nw-setup, .nw-add) [data-part="steps"] li b { font-weight: 600; color: var(--nw-ink-2); }
+:is(.nw-setup, .nw-add) [data-part="steps"] code { font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--nw-ink); }
+:is(.nw-setup, .nw-add) [data-part="steps"] span { color: var(--nw-ink-2); }
+.nw-add [data-part="steps"] li { grid-template-columns: 50px 1fr; }
+.nw-add [data-part="preview"] { display: grid; gap: 6px; padding: 10px 12px; background: var(--nw-sunk); outline: 1px solid var(--nw-seam); }
+.nw-add [data-part="own-schedule"] { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-left: 62px; }
+.nw-add [data-part="own-schedule"] label > span { width: auto; }
+.nw-add [data-part="own-schedule"] input:disabled { opacity: .55; }
+.nw-add [data-part="global-schedule"] > span { width: auto; flex: 1; }
+.nw-add [data-part="unit"] { width: auto; }
+.nw-add input[type="number"] { width: 64px; flex: none; }
+.nw-gallery > .nw-setup { grid-column: span 2; }
+/* The rack is four lane columns and a narrow add rail. With four lanes (or nine) the add slot IS the rail's
+   cell, so while it's open the rail takes a lane's width; with fewer lanes it sits in a lane column already. */
+.nw-app:not([data-layout="stack"], [data-layout="column"]):has(.nw-persona > .nw-add:nth-child(5n+6)[data-open="true"]) {
+  grid-template-columns: var(--nw-col1, var(--nw-lane-w, 236px)) repeat(3, var(--nw-lane-w, 236px)) var(--nw-lane-w, 236px); }
+
+/* Dark mode's state colours are light, right for coloured TEXT on a dark surface but too pale to carry
+   white text as a fill (Fold now and Restore read washed out, 10/6). Filled buttons use the -fill tokens,
+   defined deeper in Minimal's dark block; everywhere else they fall back to the state colour. */
+/* The test sheet's copy of the deck must not claim the app's "controls" area: the sheet's grid has none, so
+   the browser invented extra columns and pushed cards off the sheet's four. */
+.nw-gallery > .nw-controls { grid-area: auto; }
+
+/* Appearance radios in a one-look skin: shown, but plainly not active (10/6). */
+.nw-head [data-part="view-menu"] [data-view="theme"][aria-disabled="true"] { opacity: .45; cursor: default; }
+/* The head carries the menus, so it paints above its siblings. A skin that gives modules a backdrop-filter
+   (Glass) makes each one its own stacking context, and the menu's z-index then only counted inside the head:
+   it opened UNDER the deck and lanes (10/6). */
+.nw-app > .nw-head { z-index: 20; }
+
+/* ---------- the log down the side (Ra, 10/6) ----------
+   With the log shown, side by side: the log runs down the right-hand column to the bottom of the lanes and the
+   lanes take the three columns beside it. Minimal always does this, and fills lane cells nobody uses with a
+   sunk panel so the whole app is one rectangle (its "sane" shape). Glass, Amber and Metal do it when the viewer
+   ticks View > "Log runs down the side" (data-log-tall), with no backdrop. Moonlamp and Brassworks have their
+   own layouts. */
+:is(:root[data-skin="minimal"] .nw-app, .nw-app[data-log-tall="true"]):not([data-layout="stack"], [data-layout="column"])[data-show-log="true"] {
+  grid-template-areas: "head head head head head" "alarms alarms alarms alarms alarms" var(--row) "lanes lanes lanes log log"; }
+:is(:root[data-skin="minimal"] .nw-app, .nw-app[data-log-tall="true"]):not([data-layout="stack"], [data-layout="column"])[data-show-controls="true"][data-show-timeline="false"][data-show-log="true"] { --row: "controls controls controls log log"; }
+:is(:root[data-skin="minimal"] .nw-app, .nw-app[data-log-tall="true"]):not([data-layout="stack"], [data-layout="column"])[data-show-controls="false"][data-show-timeline="false"][data-show-log="true"] {
+  grid-template-areas: "head head head head head" "alarms alarms alarms alarms alarms" "lanes lanes lanes log log"; }
+:is(:root[data-skin="minimal"] .nw-app, .nw-app[data-log-tall="true"]):not([data-layout="stack"], [data-layout="column"])[data-show-log="true"] .nw-log { height: 0; min-height: 100%; }
+:root[data-skin="minimal"] .nw-app:not([data-layout="stack"], [data-layout="column"])[data-show-log="true"] .nw-lanes { align-self: stretch; background: var(--nw-sunk); }
+/* Three lane columns here, so the rail-widening rule (built for the add slot in a fifth column) stands down. */
+:is(:root[data-skin="minimal"] .nw-app, .nw-app[data-log-tall="true"]):not([data-layout="stack"], [data-layout="column"])[data-show-log="true"]:has(.nw-persona > .nw-add:nth-child(5n+6)[data-open="true"]) {
+  grid-template-columns: var(--nw-col1, var(--nw-lane-w, 236px)) repeat(3, var(--nw-lane-w, 236px)) var(--nw-rail-w, 44px); }
+
+/* ---------- vertical panels: the third layout (Ra, 10/6) ----------
+   The side-by-side app turned 90 degrees: controls top left, the timeline below them running DOWN (now at the
+   top, so time "falls"), the log under that filling to the bottom, and the lanes in one column on the right.
+   Minimal's layout, so Glass, Amber and Metal inherit it; Moonlamp and Brassworks don't offer it. */
+.nw-app[data-layout="column"][data-layout] {
+  --col-panel-w: 320px; --tl-body: 360px; --tl-top: 18px;
+  grid-template-columns: var(--col-panel-w) max-content;
+  grid-template-rows: auto auto auto auto minmax(160px, 1fr);
+  grid-template-areas: "head head" "alarms alarms" "controls lanes" "timeline lanes" "log lanes";
+}
+.nw-app[data-layout="column"] .nw-lanes { grid-template-columns: var(--nw-lane-w, 236px); align-self: start; }
+/* The timeline and the log share one region (Ra, 10/7): whichever is open takes all of it (the runtime sizes the
+   timeline's body, or the log's minimum, to the pair's region); with both closed the column ends at the deck. */
+.nw-app[data-layout="column"][data-show-log="false"] { grid-template-rows: auto auto auto auto 0; }
+.nw-app[data-layout="column"][data-show-timeline="false"] { grid-template-rows: auto auto auto 0 minmax(var(--nw-log-min, 160px), 1fr); }
+.nw-app[data-layout="column"][data-show-timeline="false"][data-show-log="false"] { grid-template-rows: auto auto auto 0 1fr; } /* the empty last row takes the slack, so the deck keeps its height */
+.nw-app[data-layout="column"] .nw-log { height: 0; min-height: 100%; grid-template-rows: auto auto minmax(0, 1fr); }
+.nw-app[data-layout="column"] .nw-log [data-part="events"] { max-height: none; min-height: 0; overflow: auto;
+  -webkit-mask: linear-gradient(#000 calc(100% - 22px), transparent); mask: linear-gradient(#000 calc(100% - 22px), transparent); }
+
+/* The timeline, vertical. Header on top; then the axis, one column per lane strip, and the output graph turned on
+   its side down the right edge. Every position is 0..1 on --t, now = 1 at the top. */
+/* The header (title, then the range buttons) gets a fixed slot, so the lines and the turned graph share one
+   exact origin: --tl-head. */
+.nw-app[data-layout="column"] .nw-timeline { --tl-head: 66px; --edge: 14px; position: relative; display: flex; align-items: flex-start; gap: 0 4px;
+  padding-top: var(--tl-head); padding-right: 82px; }
+.nw-app[data-layout="column"] .nw-timeline > [data-part="heading"] { position: absolute; top: 10px; left: 14px; right: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw-app[data-layout="column"] .nw-timeline > [data-part="range"] { position: absolute; top: 32px; left: 14px; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="axis"] { flex: none; width: 30px; height: var(--tl-body); margin: 0; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="axis"] span { left: 0; top: calc(var(--tl-top) + (1 - var(--t)) * (100% - var(--tl-top) - var(--edge))); transform: translateY(-50%); }
+.nw-app[data-layout="column"] .nw-strip { flex: 1 1 0; min-width: 30px; height: var(--tl-body); padding: 0; }
+.nw-app[data-layout="column"] .nw-strip::before { left: 50%; top: 0; translate: -50% 0; font-size: 11px; white-space: nowrap; }
+.nw-app[data-layout="column"] .nw-strip::after { left: calc(50% - 1px); right: auto; top: var(--tl-top); bottom: var(--edge); width: 2px; height: auto; }
+.nw-app[data-layout="column"] .nw-node { left: 50%; top: calc(var(--tl-top) + (1 - var(--t)) * (100% - var(--tl-top) - var(--edge))); translate: -50% -50%; }
+.nw-app[data-layout="column"] .nw-strip[data-mode="expanded"] .nw-node[data-kind] { margin-left: 0; }
+.nw-app[data-layout="column"] .nw-strip[data-mode="expanded"] .nw-node[data-kind="fold"] { margin-top: 12px; }
+.nw-app[data-layout="column"] .nw-strip[data-mode="expanded"] .nw-node[data-kind="close"] { margin-top: 24px; }
+.nw-app[data-layout="column"] .nw-strip[data-mode="compressed"] { min-width: 120px; }
+.nw-app[data-layout="column"] .nw-strip[data-mode="compressed"] .nw-node { left: calc(14px + var(--stack) * 23px); top: calc(var(--tl-top) + (1 - var(--t)) * (100% - var(--tl-top) - var(--edge))); }
+.nw-app[data-layout="column"] .nw-node [data-part="lanes"] { top: 50%; left: calc(100% + 3px); translate: 0 -50%; }
+/* The output graph: laid out as the usual horizontal strip, then turned -90deg about its top-left corner and
+   slid back, so "now" (its right end) lands at the top and its baseline runs down the right-hand edge. */
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"] { position: absolute; margin: 0; left: calc(100% - 74px);
+  top: calc(var(--tl-head) + var(--tl-top)); width: calc(var(--tl-body) - var(--tl-top) - var(--edge)); height: 60px;
+  transform-origin: top left; transform: rotate(-90deg) translateX(-100%); }
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"]::before { display: none; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"] [data-part="peak"],
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"] [data-part="sleep"] { writing-mode: vertical-rl; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"] [data-part="peak"] { rotate: 90deg; writing-mode: horizontal-tb; }
+/* The Timeline toggle hides it in this layout too: the layout's own display rule above is exactly as specific as
+   the base hide rule and came later, so it won (10/6). */
+.nw-app[data-layout="column"][data-show-timeline="false"] .nw-timeline { display: none; }
+/* The sleep band runs ACROSS the vertical timeline (Ra, 10/6: "vertical really wants the symmetry"). It is the
+   graph's twin: laid out horizontally exactly like the graph's band, then turned -90deg the same way, so the
+   stripes run the same direction in both halves (drawn upright they crossed). Its label stays on the graph's
+   band. The graph's dashed hour lines carry across under it (--tl-grid / --tl-grid-mask per skin). */
+.nw-app[data-layout="column"] .nw-timeline > [data-part="sleep-bands"] { display: block; position: absolute; z-index: 0; pointer-events: none;
+  left: 48px; top: calc(var(--tl-head) + var(--tl-top));
+  width: calc(var(--tl-body) - var(--tl-top) - var(--edge)); height: calc(var(--col-panel-w) - 48px - 74px);
+  transform-origin: top left; transform: rotate(-90deg) translateX(-100%); }
+.nw-app[data-layout="column"] .nw-timeline > [data-part="sleep-bands"]::before { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent calc(50% - .5px), var(--tl-grid, var(--nw-seam)) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)) 0 0 / 12.5% 100% repeat-x;
+  -webkit-mask: var(--tl-grid-mask, repeating-linear-gradient(180deg, #000 0 2px, transparent 2px 5px)); mask: var(--tl-grid-mask, repeating-linear-gradient(180deg, #000 0 2px, transparent 2px 5px)); }
+.nw-app[data-layout="column"] .nw-timeline > [data-part="sleep-bands"] [data-part="sleep"] { font-size: 0; text-shadow: none; }
+/* "now" heads the axis: time falls from here. */
+/* Sat just above where the line starts, so a fresh hour tick right at the top can't clip it (Ra, 10/6, 8h). */
+.nw-app[data-layout="column"] .nw-timeline [data-part="axis"]::before { content: "now"; position: absolute; left: 0; top: calc(var(--tl-top) - 7px); transform: translateY(-100%);
+  font: 600 10px var(--nw-mono); color: var(--nw-ink); }
+/* One stripe surface across both halves (10/6: Glass and Minimal showed a seam). A stripe gradient is anchored to
+   its own box, and the two band boxes differ in size, so their stripes started out of phase. Both now draw from
+   one large image anchored the same way; the graph's band sits exactly one lane-band width further along, so it
+   reads that image from there, and the stripes run on unbroken. */
+.nw-app[data-layout="column"] .nw-timeline :is([data-part="activity"], [data-part="sleep-bands"]) [data-part="sleep"] {
+  --band-w: calc(var(--col-panel-w) - 48px - 74px);
+  background-size: 1200px 1200px; background-repeat: no-repeat; background-position: 0 0; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"] [data-part="sleep"] { background-position: 0 calc(-1 * var(--band-w)); }
+
+/* The working/idle light (Ra, 10/7), from Claude Code's own session status (data-activity). Working: the
+   state light breathes. Idle: steady. Waiting (a permission prompt or a question): steady, in the bell colour,
+   because it needs a person. With reduced motion, working gets a ring instead of the breathing. */
+.nw-lane[data-activity="waiting"] [data-part="state"] { --state: var(--nw-belled); }
+.nw-lane[data-activity="working"] [data-part="state"] { animation: nw-working 1.3s ease-in-out infinite; }
+@keyframes nw-working { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) {
+  .nw-lane[data-activity="working"] [data-part="state"] { animation: none; }
+  .nw-lane[data-activity="working"] [data-part="state"] i { outline: 2px solid color-mix(in srgb, var(--state) 55%, transparent); outline-offset: 2px; }
+}
+
+/* ---------- personas (Ra, 10/7) ----------
+   The lanes are grouped by persona: each .nw-persona holds its card, its agents' cards and its own Add agent slot.
+   The persona card is a peer of an agent card: a header (badge, name, a caret folding the card's own body) and a
+   body (one light per agent, a show/hide-agents button, the persona's settings). It carries its agents' combined
+   state (data-state) and maps it to --state like a card, so its accent, tint and badge mean what a card's do.
+   Horizontal: one row per persona, the card a spine beside it; a skin says where (--nw-persona-label): "gutter"
+   (inside the app's left edge: the first column widens by it, the panel above covers it, the app stays one
+   rectangle) or "hang" (Glass: a tab off the edge, the grid untouched). Vertical: one column per persona, the card
+   on top. Stacked: the card over each group. Hidden agents leave the card standing, in its own shape. A group is a
+   subgrid of the lane columns; its left padding insets every card in the first column, on every row. */
+:root { --nw-persona-label: gutter; --nw-gutter-w: 65px; --nw-spine-pad-x: 4px; }
+.nw-persona { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: inherit; align-items: start; position: relative;
+  --state: var(--nw-awake); --nw-persona-bg: color-mix(in srgb, var(--state) 6%, var(--nw-surface)); --nw-persona-shadow: inset 0 3px 0 var(--state); }
+.nw-persona[data-state="belled"]   { --state: var(--nw-belled); }
+.nw-persona[data-state="folding"]  { --state: var(--nw-folding); }
+.nw-persona[data-state="sleeping"] { --state: var(--nw-sleeping); }
+.nw-persona[data-state="orphaned"] { --state: var(--nw-orphaned); }
+.nw-persona[data-state="failed"]   { --state: var(--nw-failed); }
+.nw-persona[data-state="down"]     { --state: var(--nw-ink-2); }
+.nw-persona[data-open="false"] > :not([data-part="persona-card"]) { display: none; }
+
+/* the card, wherever it sits */
+.nw-persona > [data-part="persona-card"] { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; background: var(--nw-persona-bg, var(--nw-surface)); outline: var(--nw-persona-outline, 1px solid var(--nw-seam)); box-shadow: var(--nw-persona-shadow, none); border-radius: var(--nw-persona-r, 0); -webkit-backdrop-filter: var(--nw-persona-blur, none); backdrop-filter: var(--nw-persona-blur, none); }
+.nw-persona > [data-part="persona-card"]:hover { z-index: 30; } /* its tips paint over later panes (Glass) */
+[data-part="persona-card"] > [data-part="persona-name"] { margin: 0; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+  font: 700 12.5px/1 var(--nw-font); letter-spacing: .14em; text-transform: uppercase; color: var(--nw-ink); }
+[data-part="persona-name"] > [data-part="label"] { white-space: nowrap; }
+[data-part="persona-name"] > [data-part="persona-avatar"] { flex: none; letter-spacing: 0; text-transform: none; rotate: none; }
+[data-part="persona-name"] > [data-part="persona-toggle"] { flex: none; display: grid; place-items: center; color: var(--nw-ink-2); }
+[data-part="persona-name"] > [data-part="persona-toggle"] .nw-icon { width: 12px; height: 12px; transition: rotate .15s; }
+[data-part="persona-card"][data-card-open="true"] > [data-part="persona-name"] > [data-part="persona-toggle"] .nw-icon { rotate: 180deg; } /* like a card's: up while open */
+[data-part="persona-name"]:hover > [data-part="persona-toggle"] { color: var(--nw-ink); }
+[data-part="persona-card"][data-card-open="false"] > [data-part="persona-body"] { display: none; }
+/* The body is a tray, recessed under a seam (Ra, 10/7 round 5): it is what tells a persona card from an agent card,
+   so the column needs no gap to say where the persona ends. */
+[data-part="persona-body"] { display: flex; align-items: center; gap: 8px; background: var(--nw-persona-tray, color-mix(in srgb, var(--nw-ink) 5%, transparent));
+  border-radius: 0 0 var(--nw-persona-r, 0) var(--nw-persona-r, 0); }
+/* one light per agent: its state's colour, breathing while it works, the bell colour while it waits on a person */
+[data-part="persona-agents"] { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+[data-part="persona-agents"] li { --state: var(--nw-awake); position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--state); box-shadow: 0 0 0 2px color-mix(in srgb, var(--state) 22%, transparent); }
+[data-part="persona-agents"] li[data-state="belled"]   { --state: var(--nw-belled); }
+[data-part="persona-agents"] li[data-state="folding"]  { --state: var(--nw-folding); }
+[data-part="persona-agents"] li[data-state="sleeping"] { --state: var(--nw-sleeping); }
+[data-part="persona-agents"] li[data-state="orphaned"] { --state: var(--nw-orphaned); }
+[data-part="persona-agents"] li[data-state="failed"]   { --state: var(--nw-failed); }
+[data-part="persona-agents"] li[data-state="down"]     { --state: var(--nw-ink-2); }
+[data-part="persona-agents"] li[data-activity="waiting"] { --state: var(--nw-belled); }
+[data-part="persona-agents"] li[data-activity="working"] { animation: nw-working 1.3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { [data-part="persona-agents"] li[data-activity="working"] { animation: none; outline: 2px solid color-mix(in srgb, var(--state) 55%, transparent); outline-offset: 2px; } }
+[data-part="persona-buttons"] { display: flex; gap: 2px; margin-left: auto; }
+[data-part="persona-buttons"] button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--nw-ink-2); cursor: pointer; }
+[data-part="persona-buttons"] button:hover { color: var(--nw-ink); background: var(--nw-hover); }
+[data-part="persona-buttons"] button .nw-icon { width: 15px; height: 15px; }
+[data-part="persona-buttons"] button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+/* show/hide agents: the eye says what pressing it will do */
+[data-part="show-agents"] [data-icon="eye"], .nw-persona[data-open="false"] [data-part="show-agents"] [data-icon="eye-off"] { display: none; }
+.nw-persona[data-open="false"] [data-part="show-agents"] [data-icon="eye"] { display: block; }
+
+/* Horizontal: the card is a spine in two columns (Ra, 10/7 round 5): the header (badge, the name turned sideways so
+   tips read upright, the caret at the foot) and, past a seam, the tray (a light per agent, the buttons at the foot).
+   Folding the card's body leaves the header centred in the same width. The runtime keeps the row at least as tall
+   as the spine (the spine is positioned, so it can't size the row itself). */
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) .nw-persona > [data-part="persona-card"] { flex-direction: row; justify-content: center; align-items: stretch; gap: 0; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-card"] > [data-part="persona-name"] { flex-direction: column; padding: var(--nw-spine-top, 12.6px) var(--nw-spine-pad-x) 10px; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-name"] > [data-part="label"] { writing-mode: vertical-rl; rotate: 180deg; }
+/* No caret on the spine (Ra, 10/7 round 6): it is narrow already, and folding the tray never made it smaller. The tray
+   always shows here, whatever was chosen in another layout. */
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-name"] > [data-part="persona-toggle"] { display: none; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-card"] > [data-part="persona-name"] { pointer-events: none; cursor: default; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-card"][data-card-open="false"] > [data-part="persona-body"] { display: flex; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-body"] { flex-direction: column; justify-content: space-between; padding: calc(var(--nw-spine-top, 12.6px) + 7px) var(--nw-spine-pad-x) 8px;
+  border-left: 1px solid var(--nw-seam); border-radius: 0 var(--nw-persona-r, 0) var(--nw-persona-r, 0) 0; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-agents"], :is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="persona-buttons"] { flex-direction: column; align-items: center; margin: 0; }
+.nw-app:not([data-layout="stack"], [data-layout="column"]):not([data-persona-label="hang"], [data-persona-label="own"]) { --nw-col1: calc(var(--nw-lane-w, 236px) + var(--nw-gutter-w)); }
+.nw-app:not([data-layout="stack"], [data-layout="column"]):not([data-persona-label="hang"], [data-persona-label="own"]) .nw-persona { padding-left: var(--nw-gutter-w); }
+.nw-app:not([data-layout="stack"], [data-layout="column"]):not([data-persona-label="hang"], [data-persona-label="own"]) .nw-persona > [data-part="persona-card"] { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--nw-gutter-w) - 1px); }
+.nw-app[data-persona-label="hang"]:not([data-layout="stack"], [data-layout="column"]) .nw-persona > [data-part="persona-card"] { position: absolute; right: 100%; top: 0; margin-right: 6px; }
+/* Agents hidden: the spine stays a spine and sets the row's height itself, in the same place */
+.nw-app:not([data-layout="stack"], [data-layout="column"]):not([data-persona-label="hang"], [data-persona-label="own"]) .nw-persona[data-open="false"] > [data-part="persona-card"] { position: static; grid-column: 1; justify-self: start; margin-left: calc(-1 * var(--nw-gutter-w)); }
+.nw-app[data-persona-label="hang"]:not([data-layout="stack"], [data-layout="column"]) .nw-persona[data-open="false"] > [data-part="persona-card"] { position: static; grid-column: 1; justify-self: start; margin: 0; translate: calc(-100% - 6px) 0; }
+
+/* Vertical: personas side by side, each its own column, the card on top with a little air before its agents */
+.nw-app[data-layout="column"] .nw-lanes { display: flex; align-items: start; gap: inherit; }
+.nw-app[data-layout="column"] .nw-persona { display: flex; flex-direction: column; gap: inherit; width: var(--nw-lane-w, 236px); }
+.nw-app[data-layout="column"] .nw-persona > * { align-self: stretch; width: auto; justify-self: stretch; }
+:is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) .nw-persona > [data-part="persona-card"] { gap: 0; }
+:is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] { padding: 9px 6px 9px 12px; } /* a card header's metrics: the badge sits where a card's avatar does */
+:is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] > [data-part="persona-toggle"] { margin-left: auto; }
+:is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-body"] { padding: 7px 6px 7px 12px; border-top: 1px solid var(--nw-seam); }
+
+/* Plan usage on the persona card (11/19): one window at a time (5-hour, weekly, spend…), its label flips to the next.
+   A meter in the context bar's language, in the plan's own colour (never the persona's state colour, which may be red
+   for an unrelated failed lane): blue, amber at 80%, red at the limit. A window whose reset has passed, or that reports
+   no percentage, draws an empty track; a stale reading (the tee only writes while a session runs) dims the whole block. */
+[data-part="usage"] { --meter: var(--nw-awake); min-width: 0; display: flex; }
+[data-part="usage"][data-stale="true"] { opacity: .55; }
+/* The lane meter's own grid (Ra, 11/19 round 4: "mirror the lane bars"): the label where the meter's icon sits, the
+   bar, the percentage. The reset time is in the tip, never inline. */
+[data-part="usage-window"] { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 16px minmax(0, 1fr) 38px; align-items: center; gap: 7px; color: var(--nw-ink-2); }
+[data-part="usage-window"]:not([data-current="true"]),
+.nw-app[data-show-fable-usage="false"] [data-part="usage-window"][data-fable="true"] { display: none; }
+[data-part="usage-window"][data-level="high"] { --meter: var(--nw-warn); color: var(--nw-warn); }
+[data-part="usage-window"][data-level="over"] { --meter: var(--nw-failed); color: var(--nw-failed); }
+[data-part="usage-window"] [data-part="usage-label"] { font: 600 10px var(--nw-mono); letter-spacing: 0; padding: 0; border: 0; border-radius: 4px; width: 16px; height: 16px;
+  display: grid; place-items: center; background: none; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+[data-part="usage-window"] button[data-part="usage-label"] { cursor: pointer; }
+[data-part="usage-window"] button[data-part="usage-label"]:hover { color: var(--nw-ink); background: var(--nw-hover); }
+[data-part="usage-window"] [data-part="bar"] { position: relative; height: 14px; width: 100%; border-radius: 4px; background: var(--nw-sunk); box-shadow: inset 0 0 0 1px var(--nw-seam); overflow: hidden; }
+[data-part="usage-window"] [data-part="bar"]::before { content: ""; position: absolute; inset: 2px auto 2px 2px; border-radius: 2px; width: calc(min(var(--fill), 1) * (100% - 4px)); background: var(--meter); }
+[data-part="usage-window"] [data-part="value"] { font: 11px var(--nw-mono); text-align: right; white-space: nowrap; }
+[data-part="usage-window"] [data-part="usage-reset"] { display: none; }
+:is([data-part="usage-window"][data-expired="true"], [data-part="usage-window"][data-level="none"]) [data-part="value"] { font-style: italic; opacity: .7; }
+/* Vertical and Stacked: the meter takes its own full-width row under the lights and buttons, as wide as a lane's, so
+   it never squeezes the lights onto a second row. */
+:is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-body"]:has(> [data-part="usage"]) { flex-wrap: wrap; row-gap: 9px; }
+:is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="usage"] { order: 3; flex: 1 1 100%; }
+/* Horizontal: the persona card is a narrow spine whose height the runtime gives the whole row, so the meter must not
+   lengthen it (Ra, 11/19: a standing meter stretched the column off the bottom of the cards). Her shape: the bar curled
+   into a ring, under the agent lights (her placement, round 2), and the ring itself is the reading: the label in its
+   centre is the flip button, and the exact percentage and the reset time are in the tip. The spine's column is as tall
+   as the row's tallest card, so the ring costs nothing while any card in the row is open. */
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage"] { flex: none; margin: 8px 0 auto; } /* right under the lights; the free height goes below it */
+/* Two plans (a codex lane's beside Claude's; codex lane leg 4): stacked under the lights, the free height below the
+   last one only. The second plan's meter wears the ink, not a state colour, so it can't read as a lane's state. */
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage"]:has(+ [data-part="usage"]) { margin-bottom: 0; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage"] + [data-part="usage"] { margin-top: 6px; }
+[data-part="usage"][data-provider="openai"] { --meter: var(--nw-ink); }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] { grid-template-columns: 22px; grid-template-rows: 22px; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] [data-part="bar"] { grid-area: 1 / 1; width: 22px; height: 22px; border-radius: 50%;
+  background: conic-gradient(color-mix(in srgb, var(--meter) 65%, #fff), var(--meter) calc(var(--fill) * 1turn), var(--nw-sunk) 0); /* the skin's track shadow stays, as its bevel */
+  -webkit-mask: radial-gradient(circle, transparent 7.5px, #000 8px); mask: radial-gradient(circle, transparent 7.5px, #000 8px); }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] [data-part="bar"]::before,
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] [data-part="bar"]::after { content: none; } /* the skin's bar fill and needle have no place on a ring (:is() can't hold pseudo-elements) */
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] [data-part="usage-label"] { grid-area: 1 / 1; z-index: 1; width: 22px; height: 22px; max-width: none; padding: 0;
+  border-radius: 50%; background: none; font-size: 7.5px; line-height: 22px; text-align: center; letter-spacing: 0; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] button[data-part="usage-label"]:hover { background: color-mix(in srgb, var(--nw-ink) 9%, transparent); }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] [data-part="value"] { display: none; }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] [data-part="usage-reset"] { display: none; }
+
+/* Add persona: a small floating + after the last persona (right of it in Vertical, below it in Horizontal) */
+.nw-add-persona { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--nw-surface); color: var(--nw-ink-2); box-shadow: 0 2px 6px rgb(0 0 0 / .22), inset 0 0 0 1px var(--nw-seam); }
+.nw-add-persona:hover { color: var(--nw-ink); }
+.nw-add-persona .nw-icon { width: 15px; height: 15px; }
+.nw-add-persona[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.nw-app:not([data-layout="stack"], [data-layout="column"]):not([data-persona-label="hang"], [data-persona-label="own"]) .nw-lanes > .nw-add-persona { grid-column: 1; justify-self: start; margin: 6px 0 0 calc((var(--nw-gutter-w) - 28px) / 2); }
+.nw-app[data-persona-label="hang"]:not([data-layout="stack"], [data-layout="column"]) .nw-lanes > .nw-add-persona { grid-column: 1; justify-self: start; margin-top: 6px; translate: var(--nw-add-persona-x, calc(-100% - 6px)) 0; } /* the runtime centres it under the tab */
+.nw-app[data-layout="column"] .nw-lanes > .nw-add-persona { align-self: start; margin: var(--nw-add-persona-y, 0px) 0 0 4px; }
+:is(.nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) .nw-lanes > .nw-add-persona { justify-self: center; margin: 6px 0; }
+
+/* Restore defaults, at the end of the filter chips (Ra, 10/7), and the heading names the lane while the log is
+   narrowed to one, so the narrowing is visible as well as undoable. */
+.nw-log [data-part="filters"] [data-action="reset-log"] { display: inline-grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 99px;
+  background: none; color: var(--nw-ink-2); box-shadow: inset 0 0 0 1px var(--nw-seam); cursor: pointer; }
+.nw-log [data-part="filters"] [data-action="reset-log"] .nw-icon { width: 13px; height: 13px; }
+.nw-log [data-part="filters"] [data-action="reset-log"]:hover { color: var(--nw-ink); background: var(--nw-hover); }
+.nw-log:is([data-lane-only]):not([data-lane-only=""]) [data-part="heading"]::after { content: " · " attr(data-lane-label); text-transform: none; letter-spacing: 0; color: var(--nw-ink); }
+/* The session row sits above the settings' own controls: one button, left-aligned. */
+[data-part="settings"] [data-part="session-row"] { display: flex; }
+
+/* Settings are per persona (Ra, 10/7): the gear on each persona card opens them, so the head's Settings menu drops
+   its "Schedule and health check…" entry here. Skins that hide persona cards (Moonlamp, Brassworks) keep it. */
+.nw-head [data-part="settings-entry"] { display: none; }
+
+/* ---- fold tempo (Ra, 12/1): a lane mid-cycle keeps the cycle's color from
+   bell to fresh window — the dot stays purple through the close and the
+   relaunch instead of dropping to sleeping grey mid-cycle. data-stage rides
+   the card and the persona dot for every phase of a fold request. ---- */
+.nw-lane[data-stage] { --state: var(--nw-folding); }
+[data-part="persona-agents"] li[data-stage] { --state: var(--nw-folding); }
+
+/* ---- wired ---- */
+/* ================= Wired: the receiver ================= */
+body { color: var(--nw-ink); }
+.nw-app { filter: drop-shadow(0 22px 40px rgb(0 0 0 / .6)) drop-shadow(0 0 1px rgb(0 0 0)); }
+/* one screen: every module the same near-black glass with the filament lines, minimal's 1px seams between them */
+.nw-head, .nw-controls, .nw-timeline, .nw-log, .nw-lane > header, .nw-lane [data-part="body"] > *, .nw-alarm, .nw-confirm, .nw-glyphs,
+.nw-add > [data-part="add"], .nw-add [data-part="add-form"],
+.nw-settings, .nw-setup, .nw-add [data-part="preview"] { background: var(--wd-wires), var(--wd-night); outline: 1px solid var(--nw-seam); box-shadow: none; }
+
+/* the head: a silkscreened faceplate; the title is lit */
+.nw-head { height: 42px; }
+.nw-head [data-part="title"] { font: 400 0/1 var(--wd-dot); color: transparent; } /* "Nightwatch" stays the accessible name */
+.nw-head [data-part="title"]::after { content: "ナイトウォッチ" / ""; font: 400 16px/1 var(--wd-dot); letter-spacing: .12em; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-head [data-part="schedule"], .nw-head [data-part="clock"] { font-family: var(--wd-dot); font-size: 12px; color: var(--nw-ink-2); }
+.nw-head > button { color: var(--nw-ink-2); }
+.nw-head > button:hover, .nw-head > button[aria-expanded="true"] { color: var(--vf); background: var(--nw-hover); }
+/* the glyph: a small lit legend */
+.nw-glyph { --g: 14px; width: 14px; height: 8px; border-radius: 1px; background: var(--vf); box-shadow: 0 0 6px var(--vf-b), 0 0 14px var(--vf-f); -webkit-mask: none; mask: none; }
+.nw-glyph::before { display: none; }
+.nw-glyph[data-phase="night"] { background: #4d6f7c; box-shadow: 0 0 6px rgb(58 166 196 / .35); }
+.nw-glyph[data-phase="belled"] { background: var(--am-core); box-shadow: 0 0 6px #f2bb5c, 0 0 14px var(--am); }
+.nw-glyph[data-phase="down"] { background: var(--ghost); box-shadow: none; }
+.nw-glyph[data-phase="alarm"] { background: var(--rd-core); box-shadow: 0 0 6px #e8583a, 0 0 14px var(--rd); }
+.nw-head [data-part="view-menu"] { border-radius: 2px; background: var(--wd-night); border-color: rgb(255 255 255 / .1); box-shadow: 0 16px 40px rgb(0 0 0 / .6), var(--wd-edge); }
+.nw-head [data-part="view-menu"] label, .nw-head [data-part="view-menu"] button { font: 500 12px var(--nw-cond); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
+.nw-head [data-part="view-menu"] label:has(input:checked) { color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-head [data-part="view-menu"] input { accent-color: var(--vf-b); }
+
+/* lanes: the header is a channel strip; the name is lit when the lane is up, a ghost when it sleeps */
+.nw-lane > header { border-radius: 0; background: var(--wd-wires), var(--wd-night) !important; box-shadow: var(--wd-edge), inset 3px 0 0 -1px color-mix(in srgb, var(--state) 80%, transparent) !important; }
+.nw-lane > header:hover { background: linear-gradient(rgb(255 255 255 / .03), rgb(255 255 255 / .03)), var(--wd-wires), var(--wd-night) !important; }
+:is(.nw-lane [data-part="avatar"], .nw-persona [data-part="persona-avatar"]) { width: 5px; height: 24px; border-radius: 1px; font-size: 0; color: transparent; background: var(--state);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--state) 80%, transparent), 0 0 14px color-mix(in srgb, var(--state) 40%, transparent); }
+:is(.nw-lane[data-state="sleeping"] [data-part="avatar"], .nw-persona[data-state="sleeping"] [data-part="persona-avatar"]) { background: var(--ghost); box-shadow: none; }
+.nw-lane [data-part="name"] { font: 400 17px/1.1 var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="name"] { color: #56616a; text-shadow: none; }
+.nw-lane [data-part="model"] { font: 12px var(--nw-font); color: var(--nw-ink-2); }
+.nw-lane [data-part="state"] { font: 400 12px var(--wd-dot); letter-spacing: .08em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-lane [data-part="state"] i { display: inline-grid; place-items: center; width: 19px; height: 19px; padding: 0; border-radius: 1px; background: transparent !important;
+  border: 1px solid var(--lit, var(--vf)); font: 400 13px/1 var(--wd-dot); font-style: normal; text-align: center;
+  color: var(--lit, var(--vf)); text-shadow: 0 0 1px var(--lit, var(--vf)), 0 0 6px var(--halo, var(--vf-b)); box-shadow: 0 0 6px -1px var(--halo, var(--vf-b)), inset 0 0 6px -3px var(--halo, var(--vf-b)) !important; }
+.nw-lane [data-part="state"] i::before { content: "起"; display: block; line-height: 1; translate: .5px -.5px; } /* measured: DotGothic16 sits low in its em */ /* the glyph centred in its box */
+.nw-lane[data-state="sleeping"] [data-part="state"] i::before { content: "眠"; }
+.nw-lane[data-state="belled"] [data-part="state"] i::before { content: "鈴"; }
+.nw-lane:is([data-state="folding"], [data-stage]) [data-part="state"] i::before { content: "畳"; }
+.nw-lane[data-state="waking"] [data-part="state"] i::before { content: "覚"; }
+.nw-lane[data-state="failed"] [data-part="state"] i::before { content: "異"; }
+.nw-lane[data-state="orphaned"] [data-part="state"] i::before { content: "孤"; }
+.nw-lane[data-state="down"] [data-part="state"] i::before { content: "停"; }
+.nw-lane[data-state="belled"] [data-part="state"] i { --lit: var(--am-core); --halo: var(--am); }
+.nw-lane:is([data-state="failed"], [data-state="orphaned"]) [data-part="state"] i { --lit: var(--rd-core); --halo: var(--rd); }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="state"] i { --lit: #56616a; --halo: transparent; }
+.nw-lane[data-state="belled"] [data-part="state"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-lane:is([data-state="failed"], [data-state="orphaned"]) [data-part="state"] { color: var(--rd-core); text-shadow: var(--rd-glow); }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="state"] { color: #56616a; text-shadow: none; }
+.nw-lane [data-part="toggle"] { color: var(--nw-ink-2); }
+.nw-lane [data-part="facts"] { font-family: var(--nw-font); font-size: 12px; color: var(--nw-ink-2); }
+.nw-lane [data-part="facts"] time, .nw-lane [data-part="facts"] b { font-family: var(--wd-dot); color: var(--nw-ink); }
+/* countdowns: amber phosphor, the Eva timer's light */
+.nw-lane [data-part="next"], .nw-lane [data-part="midday"], .nw-lane [data-part="glance"] time { font-family: var(--wd-dot); color: var(--am-core); text-shadow: var(--am-glow); }
+
+/* instruments: display wells behind the glass. Context is a segmented level meter whose unlit
+   segments stay as ghosts; throughput is lit columns. */
+.nw-lane :is([data-part="context"] [data-part="bar"], [data-part="throughput"] svg:not(.nw-icon)) { height: 18px; border-radius: 1px; background: var(--wd-well); box-shadow: var(--wd-sunk); }
+.nw-lane [data-part="context"] [data-part="bar"] { background:
+  repeating-linear-gradient(90deg, var(--ghost) 0 calc(4% - 2px), transparent calc(4% - 2px) 4%) center / calc(100% - 6px) 10px no-repeat, var(--wd-well); }
+/* the lit segments: the same 4% pitch as the ghosts, across the full well, clipped to the fill (room left for the glow) */
+.nw-lane [data-part="context"] [data-part="bar"]::before { inset: 4px 3px; width: auto; height: auto; border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--meter) 0 calc(4% - 2px), transparent calc(4% - 2px) 4%);
+  clip-path: inset(-8px calc((1 - min(var(--fill), 1)) * 100%) -8px -8px);
+  filter: drop-shadow(0 0 2px var(--meter)) drop-shadow(0 0 6px color-mix(in srgb, var(--meter) 55%, transparent)); }
+.nw-lane [data-part="context"] [data-part="bar"]::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 2px; left: calc(3px + min(var(--target, 1), 1) * (100% - 6px));
+  background: var(--am-core); box-shadow: 0 0 4px #f2bb5c, 0 0 8px var(--am); }
+.nw-lane [data-part="context"] { --meter: var(--vf); }
+.nw-lane [data-part="context"][data-level="high"] { --meter: var(--am-core); }
+.nw-lane [data-part="context"][data-level="over"] { --meter: var(--rd-core); }
+.nw-lane [data-part="throughput"] svg:not(.nw-icon) { padding: 2px 0 3px; }
+.nw-lane [data-part="throughput"] rect { fill: var(--vf); opacity: .95; filter: drop-shadow(0 0 2px var(--vf-b)) drop-shadow(0 0 5px var(--vf-f)); }
+.nw-lane :is([data-part="context"], [data-part="throughput"]) [data-part="value"] { font: 12px var(--wd-dot); color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-lane [data-part="context"][data-level="high"] [data-part="value"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-lane [data-part="context"][data-level="over"] [data-part="value"] { color: var(--rd-core); text-shadow: var(--rd-glow); }
+.nw-lane :is([data-part="context"], [data-part="throughput"]) > .nw-icon { color: var(--nw-ink-2); }
+.nw-lane [data-part="mini"] { height: 3px; border-radius: 0; background: var(--ghost); }
+.nw-lane [data-part="mini"]::before { background: var(--vf); box-shadow: 0 0 4px var(--vf-b); }
+
+/* keys: dark glass, a lit underline when active */
+.nw-lane [data-part="actions"] button { border-radius: 1px; color: var(--nw-ink-2); }
+.nw-lane [data-part="actions"] button:hover { color: var(--vf); background: var(--nw-hover); box-shadow: var(--wd-edge); }
+.nw-lane [data-part="actions"] button[aria-expanded="true"] { color: var(--vf); box-shadow: var(--wd-edge), inset 0 -2px 0 -1px var(--vf); }
+[data-part="fix"], .nw-alert [data-part="ack"], :is([data-part="buttons"], [data-part="session-row"]) button { border-radius: 1px; border: 1px solid rgb(255 255 255 / .12); background: var(--wd-night-2);
+  box-shadow: var(--wd-edge); color: var(--nw-ink); font: 600 11.5px var(--nw-cond); letter-spacing: .08em; text-transform: uppercase; }
+/* the first fix is lit red phosphor on glass, never a flat red fill (Ra, 12/01: reds glow like the display) */
+.nw-app [data-part="fix"]:first-child { background: var(--wd-glass) !important; color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #e8583a, 0 0 12px var(--rd); box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd), inset 0 0 8px -4px var(--rd); }
+.nw-app .nw-alert[data-level="warn"] [data-part="fix"]:first-child { color: var(--am-core); border-color: var(--am); text-shadow: 0 0 6px #f2bb5c; box-shadow: var(--wd-edge), 0 0 10px -2px var(--am); }
+[data-part="buttons"] button[data-primary="true"] { color: var(--vf); border-color: var(--vf-b); text-shadow: var(--vf-glow); }
+[data-part="buttons"] button[data-danger="true"] { color: #e8583a; }
+.nw-confirm [data-part="buttons"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #e8583a; box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd); }
+.nw-lane [data-part="settings"], .nw-add [data-part="add-form"] { background: var(--wd-night-2) !important; }
+.nw-lane [data-part="settings"] :is(select, input:not([type="checkbox"])), .nw-add :is(select, input:not([type="checkbox"])),
+:is(.nw-settings, .nw-setup) :is(select, textarea, input:not([type="checkbox"])) { border-radius: 1px; background: var(--wd-glass); border-color: rgb(255 255 255 / .1); color: var(--vf); font-family: var(--wd-dot); }
+input[type="checkbox"] { accent-color: var(--vf-b); }
+
+/* alerts: the Eva plaque. A bilingual badge before the title, a hazard-stripe corner, red phosphor. */
+.nw-alert, .nw-alarm { position: relative; background: var(--wd-glass) !important; box-shadow: var(--wd-edge), inset 0 0 0 1px var(--rd) !important; }
+/* (round 3: no cut corner; in the stack a missing corner read as a missing chunk, Ra) */
+.nw-alert::after, .nw-alarm::after { content: ""; position: absolute; top: 0; right: 0; width: 34px; height: 34px; pointer-events: none;
+  background: repeating-linear-gradient(135deg, var(--rd) 0 5px, transparent 5px 10px); opacity: .9;
+  clip-path: polygon(0 0, 100% 0, 100% 100%); } /* a striped corner, clear of the text and buttons */
+.nw-alert > .nw-icon, .nw-alarm > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 3px #e8583a) drop-shadow(0 0 8px var(--rd)); }
+.nw-alert [data-part="title"], .nw-alarm [data-part="title"] { color: var(--rd-core); text-shadow: var(--rd-glow); font: 700 13px var(--wd-jp); text-transform: uppercase; letter-spacing: .06em; padding-right: 12px;
+  grid-column: 2 / -1; } /* the title takes the full row; the time rides the badge's line (below) */
+/* the badge on its own line above the title, so a narrow card never squeezes the title word by word */
+.nw-alert [data-part="title"]::before, .nw-alarm [data-part="title"]::before { content: "警告 WARNING"; display: block; width: fit-content; white-space: nowrap; margin-bottom: 5px; padding: 1px 6px;
+  font: 800 11px var(--wd-jp); letter-spacing: .04em; color: #0a0204; background: var(--rd-core); box-shadow: 0 0 8px #e8583a, 0 0 16px var(--rd); text-shadow: none; }
+.nw-alert [data-part="cause"], .nw-alarm [data-part="cause"] { color: #c8b3c0; font-size: 12.5px; }
+.nw-alert [data-part="time"], .nw-alarm [data-part="time"] { font-family: var(--wd-dot); color: var(--rd-core); text-shadow: var(--rd-glow);
+  position: absolute; top: 2px; right: 42px; line-height: 1; padding-top: 9px; }
+/* the warn tier is the same plaque in amber: 注意 CAUTION */
+.nw-alert[data-level="warn"] { box-shadow: var(--wd-edge), inset 0 0 0 1px var(--am) !important; }
+.nw-alert[data-level="warn"]::after { background: repeating-linear-gradient(135deg, var(--am) 0 5px, transparent 5px 10px); }
+.nw-alert[data-level="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 3px #f2bb5c) drop-shadow(0 0 8px var(--am)); }
+.nw-alert[data-level="warn"] [data-part="title"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-alert[data-level="warn"] [data-part="title"]::before { content: "注意 CAUTION"; background: var(--am-core); box-shadow: 0 0 8px #f2bb5c, 0 0 16px var(--am); }
+.nw-alert[data-level="warn"] [data-part="time"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-alert[data-acked="true"], .nw-alarm[data-acked="true"] { opacity: .55; }
+
+/* add rail */
+.nw-add > [data-part="add"] { color: var(--nw-ink-2); background: var(--wd-wires), var(--wd-night) !important; font: 400 13px var(--wd-dot); text-transform: uppercase; letter-spacing: .12em; }
+.nw-add > [data-part="add"]:hover { color: var(--vf); text-shadow: var(--vf-glow); }
+
+/* the deck: a display window behind the glass, flat keys */
+.nw-controls [data-part="display"] { border-radius: 1px; background: var(--wd-well); box-shadow: var(--wd-sunk); }
+.nw-controls [data-part="summary"] { font: 400 13px var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-controls [data-part="summary"] b { color: var(--vf); text-shadow: var(--vf-glow); font-size: 17px; letter-spacing: 0; }
+.nw-controls [data-part="next"] { color: var(--nw-ink-2); font-size: 12px; }
+.nw-controls [data-part="next"] time { font-family: var(--wd-dot); color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-controls [data-part="counts"] li::before { border-radius: 1px; width: 4px; height: 10px; box-shadow: 0 0 6px var(--c); }
+.nw-controls [data-part="counts"] b { font-family: var(--wd-dot); color: var(--nw-ink); }
+.nw-controls [data-part="transport"] button { border-radius: 1px; border: 1px solid rgb(255 255 255 / .12); background: var(--wd-night-2); box-shadow: var(--wd-edge); color: var(--nw-ink); }
+.nw-controls [data-part="primary"] { background: var(--wd-night-2) !important; color: var(--vf) !important; font: 400 13px var(--wd-dot) !important; text-transform: uppercase; letter-spacing: .1em;
+  border-color: var(--vf-b) !important; text-shadow: var(--vf-glow); box-shadow: var(--wd-edge), 0 0 12px -3px var(--vf-b) !important; }
+.nw-controls [data-part="primary"]:hover { box-shadow: var(--wd-edge), 0 0 16px -2px var(--vf-b) !important; }
+.nw-controls[data-setup="true"] [data-part="primary"] { color: #ffffff !important; }
+.nw-controls [data-part="transport"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); box-shadow: var(--wd-edge), 0 0 10px -3px var(--rd); }
+.nw-controls [data-part="transport"] button[data-danger="true"]:hover { box-shadow: var(--wd-edge), 0 0 14px -2px var(--rd); }
+.nw-controls :is([data-part="toggles"], [data-part="transport"]) button[aria-pressed="true"] { color: var(--vf); text-shadow: var(--vf-glow); box-shadow: inset 0 -2px 0 -1px var(--vf); }
+
+/* timeline: a dot ruler; nodes are small lit squares */
+.nw-timeline [data-part="heading"], .nw-log [data-part="heading"] { font: 400 13px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: var(--nw-ink); }
+.nw-timeline [data-part="heading"] span { font-family: var(--wd-dot); letter-spacing: 0; color: var(--nw-ink-2); }
+.nw-timeline [data-part="range"] { border-radius: 1px; background: var(--wd-glass); box-shadow: var(--wd-sunk); }
+.nw-timeline [data-part="range"] button { border-radius: 1px; color: var(--nw-ink-2); font-family: var(--wd-dot); }
+.nw-timeline [data-part="range"] button[aria-checked="true"] { color: var(--vf); text-shadow: var(--vf-glow); background: rgb(58 166 196 / .12); }
+.nw-strip::before { font: 400 12px var(--wd-dot); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
+.nw-strip::after { height: 3px; top: 11px; background: repeating-linear-gradient(90deg, var(--ghost) 0 3px, transparent 3px 6px); }
+.nw-node { width: 16px; height: 16px; top: 4px; border-radius: 1px; border: 0; color: var(--c); background: var(--wd-glass); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 6px color-mix(in srgb, var(--c) 40%, transparent); }
+.nw-node .nw-icon { width: 10px; height: 10px; }
+.nw-node[data-status="ok"] { --c: var(--vf-b); }
+.nw-node[data-alarm="true"] { --c: var(--rd); background: var(--rd-core); color: #160604; box-shadow: 0 0 6px #e8583a, 0 0 14px var(--rd); }
+.nw-node [data-part="count"] { background: transparent; color: var(--c); font-family: var(--wd-dot); }
+.nw-node [data-part="lanes"] i { border-radius: 1px; background: var(--wd-night-2); color: var(--nw-ink); font-family: var(--wd-dot); }
+.nw-timeline [data-part="axis"] { color: var(--nw-ink-2); font: 11px var(--wd-dot); }
+
+/* log */
+.nw-log .nw-day { background: transparent; color: var(--nw-ink-2); font: 400 12px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; }
+.nw-log [data-part="filters"] label { border-radius: 1px; border: 1px solid rgb(255 255 255 / .1); background: var(--wd-night-2); color: var(--nw-ink-2); font-family: var(--wd-dot); }
+.nw-log [data-part="filters"] label:has(input:checked) { color: var(--vf); text-shadow: var(--vf-glow); box-shadow: inset 0 -2px 0 -1px var(--vf); }
+.nw-event { border-top-color: rgb(255 255 255 / .06); color: var(--nw-ink); }
+.nw-event [data-part="time"] { font-family: var(--wd-dot); color: var(--nw-ink-2); }
+.nw-event [data-part="lane"] { font: 400 12px var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: 0 0 6px var(--vf-f); }
+.nw-event > .nw-icon { color: var(--nw-ink-2); }
+.nw-event[data-status="failed"] > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 4px var(--rd)); }
+.nw-event[data-status="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 4px var(--am)); }
+.nw-event[data-alarm="true"] [data-part="what"] { color: var(--rd-core); text-shadow: 0 0 6px #e8583a; }
+.nw-event [data-part="kept"] { background: linear-gradient(90deg, rgb(58 166 196 / .18) calc(var(--kept) * 100%), transparent 0) no-repeat; color: var(--nw-ink); font-family: var(--wd-dot); }
+.nw-event[data-level="over"] [data-part="est"] { color: var(--am-core); text-shadow: var(--am-glow); }
+
+/* activity: a lit trace in the well */
+.nw-timeline [data-part="activity"] { --act: var(--vf-b); }
+.nw-timeline [data-part="activity"]::before { font: 400 12px var(--wd-dot); letter-spacing: .1em; text-transform: uppercase; color: var(--nw-ink-2); }
+.nw-timeline [data-part="activity"] [data-part="grid"] line { stroke: rgb(255 255 255 / .07); stroke-dasharray: 1 3; }
+.nw-timeline [data-part="activity"] [data-part="fill-top"] { stop-opacity: .22; }
+.nw-timeline [data-part="activity"] [data-part="line"] { stroke: var(--vf); stroke-width: 1.4; filter: drop-shadow(0 0 2px var(--vf-b)) drop-shadow(0 0 6px var(--vf-f)); }
+.nw-timeline :is([data-part="activity"], [data-part="sleep-bands"]) [data-part="sleep"] { background: repeating-linear-gradient(-45deg, rgb(127 139 146 / .1) 0 2px, transparent 2px 7px); border-radius: 0;
+  font: 400 11px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: #56616a; }
+.nw-timeline [data-part="activity"] :is([data-part="peak"], [data-part="cursor-label"]) { border-radius: 0; background: transparent; box-shadow: none; font-family: var(--wd-dot); color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-timeline [data-part="activity"] [data-part="peak"]::after { border-radius: 0; box-shadow: 0 0 6px var(--vf-b); }
+.nw-timeline [data-part="activity"] [data-part="cursor"] { stroke: var(--vf); stroke-linecap: square; filter: drop-shadow(0 0 3px var(--vf-b)); }
+:is(.nw-timeline, .nw-log) [data-part="empty"] { font: 400 12px var(--wd-dot); letter-spacing: .12em; text-transform: uppercase; color: #56616a; }
+
+.nw-app .nw-add > [data-part="add"]:hover { background: var(--wd-night) !important; filter: brightness(1.15); }
+.nw-app[data-layout="column"] .nw-strip::after { width: 3px; height: auto; left: calc(50% - 1.5px); background: repeating-linear-gradient(180deg, var(--ghost) 0 3px, transparent 3px 6px); }
+:root { --tl-grid: rgb(255 255 255 / .07); --tl-grid-mask: repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 4px); } /* dotted like the graph (stroke-dasharray 1 3, measured on screen) so Vertical shows one surface (Ra, 12/01) */
+.nw-app[data-layout="column"] .nw-timeline [data-part="axis"]::before { font: 400 12px var(--wd-dot); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
+
+/* persona: the name lit, the agents as a row of lit legends */
+.nw-persona { --nw-persona-bg: var(--wd-night); --nw-persona-outline: none; --nw-persona-shadow: var(--wd-edge), inset 3px 0 0 -1px color-mix(in srgb, var(--state) 80%, transparent); }
+.nw-app .nw-persona [data-part="persona-name"] { font: 400 17px/1 var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-persona { --nw-spine-top: 11.1px; }
+:root { --nw-gutter-w: 57px; }
+.nw-persona [data-part="persona-agents"] li { width: 9px; height: 6px; border-radius: 1px; box-shadow: 0 0 6px var(--state); }
+.nw-persona [data-part="persona-agents"] li[data-state="sleeping"] { background: var(--ghost); box-shadow: none; }
+.nw-persona [data-part="persona-body"] { --nw-persona-tray: rgb(0 0 0 / .3); }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--meter) 55%, transparent)); }
+
+/* ---- round 3 (Ra, 12/01: "add more little bits of japanese in places where you think it would be cool and artsy").
+   Only the interface's own fixed labels; names (agents, personas) are the user's words and stay as written.
+   Headings carry a lit kanji caption before the English, the way the Eva timer's captions do. ---- */
+.nw-timeline [data-part="heading"]::before, .nw-log [data-part="heading"]::before { display: inline-block; margin-right: 8px; font: 400 14px/1 var(--wd-dot);
+  letter-spacing: .04em; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-timeline [data-part="heading"]::before { content: "時系列"; }
+.nw-log [data-part="heading"]::before { content: "記録"; }
+.nw-timeline [data-part="activity"]::before { content: "出力"; letter-spacing: .04em; font-size: 13px; color: var(--nw-ink-2); }
+.nw-strip[data-mode="compressed"]::before { content: "全"; font: 400 14px var(--wd-dot); color: var(--nw-ink-2); }
+.nw-app[data-layout="column"] .nw-timeline [data-part="axis"]::before { content: "今"; font: 400 13px var(--wd-dot); letter-spacing: 0; }
+
+/* round 5 (Ra, 12/01: "do the full vertical version"): the deck fits on one row like minimal's, and in Vertical the
+   peak label sits on black glass, since there it lands on the curve itself. */
+.nw-controls [data-part="transport"] [data-part="primary"] { letter-spacing: .04em; padding-inline: 9px 10px; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="activity"] [data-part="peak"] { background: var(--wd-glass); padding: 1px 3px; box-shadow: 0 0 0 1px var(--nw-seam); }
+
+/* ---- wired's lane-meter look on the persona card's usage meter (generated by build_skins.py) ---- */
+[data-part="persona-card"] :is([data-part="usage-window"] [data-part="bar"], [data-part="throughput"] svg:not(.nw-icon)) { height: 18px; border-radius: 1px; background: var(--wd-well); box-shadow: var(--wd-sunk); }
+[data-part="persona-card"] [data-part="usage-window"] [data-part="bar"] { background:
+  repeating-linear-gradient(90deg, var(--ghost) 0 calc(4% - 2px), transparent calc(4% - 2px) 4%) center / calc(100% - 6px) 10px no-repeat, var(--wd-well); }
+[data-part="persona-card"] [data-part="usage-window"] [data-part="bar"]::before { inset: 4px 3px; width: auto; height: auto; border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--meter) 0 calc(4% - 2px), transparent calc(4% - 2px) 4%);
+  clip-path: inset(-8px calc((1 - min(var(--fill), 1)) * 100%) -8px -8px);
+  filter: drop-shadow(0 0 2px var(--meter)) drop-shadow(0 0 6px color-mix(in srgb, var(--meter) 55%, transparent)); }
+[data-part="persona-card"] [data-part="usage-window"] { --meter: var(--vf); }
+[data-part="persona-card"] [data-part="usage-window"][data-level="high"] { --meter: var(--am-core); }
+[data-part="persona-card"] [data-part="usage-window"][data-level="over"] { --meter: var(--rd-core); }
+[data-part="persona-card"] :is([data-part="usage-window"], [data-part="throughput"]) [data-part="value"] { font: 12px var(--wd-dot); color: var(--vf); text-shadow: var(--vf-glow); }
+[data-part="persona-card"] [data-part="usage-window"][data-level="high"] [data-part="value"] { color: var(--am-core); text-shadow: var(--am-glow); }
+[data-part="persona-card"] [data-part="usage-window"][data-level="over"] [data-part="value"] { color: var(--rd-core); text-shadow: var(--rd-glow); }
+[data-part="persona-card"] :is([data-part="usage-window"], [data-part="throughput"]) > .nw-icon { color: var(--nw-ink-2); }
