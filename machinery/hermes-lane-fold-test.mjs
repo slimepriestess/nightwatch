@@ -2,12 +2,13 @@
 // provider:hermes, with a HERMES_HOME holding a real-schema state.db (testdata/hermes/schema-v33.sql) and a fake
 // `hermes` binary that logs its calls. anima_dev/nightwatch_hermes_lane_plan.md, leg 1. No Hermes runs; nothing is
 // spent. Run: node machinery/hermes-lane-fold-test.mjs   (exit 0 = all pass)
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { startOf } from './hermeslane.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TZ = 'America/Los_Angeles';
@@ -41,7 +42,11 @@ function hub({ hermesHome = true } = {}) {
   writeFileSync(join(home, 'config.yaml'), 'model:\n  provider: openrouter\ncontext_file_max_chars: 100000\n');
   const bin = join(root, 'fake-hermes');
   writeFileSync(bin, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HERMES_HOME/fakebin.log"\n'
-    + 'if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi\nexit 0\n');
+    + 'if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi\n'
+    + 'if [ "$1 $2" = "gateway stop" ]; then\n'
+    + '  if [ -f "$HERMES_HOME/.turnlive" ]; then echo "✗ Refusing to stop the gateway: 1 live session(s) would be interrupted."; exit 1; fi\n'
+    + '  if [ -f "$HERMES_HOME/gateway.pid" ]; then kill "$(sed -n \'s/.*"pid": *\\([0-9]*\\).*/\\1/p\' "$HERMES_HOME/gateway.pid")" 2>/dev/null; rm -f "$HERMES_HOME/gateway.pid"; echo "✓ Stopped gateway"; fi\n'
+    + 'fi\nexit 0\n');
   chmodSync(bin, 0o755);
   writeFileSync(join(root, 'wakecycle', `lane.${SID}`), JSON.stringify({ lane: 'solo', pid: 1, provider: 'hermes' }) + '\n');
   const config = join(root, 'nightwatch.config.json');
@@ -52,11 +57,36 @@ function hub({ hermesHome = true } = {}) {
   }, null, 2));
   return { root, home, config };
 }
-function sleep(h) {
+function sleep(h, ...extra) {
   const env = { ...process.env, WEFT_CONFIG: h.config, CLAUDE_CODE_SESSION_ID: '' };
   for (const k of ['NIGHTWATCH_CONFIG', 'WEFT_LANE', 'NIGHTWATCH_LANE']) delete env[k];
-  return spawnSync(process.execPath, [join(HERE, 'sleep.mjs'), '--lane', 'solo', '--session', SID], { encoding: 'utf8', env });
+  return spawnSync(process.execPath, [join(HERE, 'sleep.mjs'), '--lane', 'solo', '--session', SID, ...extra], { encoding: 'utf8', env, timeout: 60_000 });
 }
+const procs = [];
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const startRec = (pid) => { const s = startOf(pid); return 'ticks' in s ? s.ticks : Math.floor(s.epochMs / 10) + 41; };
+/** The agent's own fold: a live gateway (stand-in, recorded in Hermes's shape), a turn that is live while
+ *  .turnlive exists, the session active just now, and (with `window`) a stand-in wake.sh holding the window. */
+async function liveHub({ window = true } = {}) {
+  const h = hub();
+  const gw = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', '--', '-m', 'hermes_cli.main', 'gateway', 'run', '--quiet', '--idle-exit'], { stdio: 'ignore' });
+  procs.push(gw); await pause(200);
+  writeFileSync(join(h.home, 'gateway.pid'), JSON.stringify({ pid: gw.pid, kind: 'hermes-gateway', argv: ['x', 'gateway', 'run'], start_time: startRec(gw.pid), hermes_home: h.home }));
+  writeFileSync(join(h.home, '.turnlive'), '');
+  { const d = new DatabaseSync(join(h.home, 'state.db')); d.prepare('update sessions set last_activity_at = ? where id = ?').run(Date.now() / 1000, SID); d.close(); }
+  let win = null;
+  if (window) {
+    const sh = join(h.root, 'wake.sh');
+    writeFileSync(sh, `"${process.execPath}" -e 'setTimeout(() => {}, 120000)' -- /x/hermes --resume ${SID}\n`);
+    const w = spawn('sh', [sh], { stdio: 'ignore' }); procs.push(w); await pause(300);
+    win = Number(spawnSync('pgrep', ['-P', String(w.pid)], { encoding: 'utf8' }).stdout.trim());
+    writeFileSync(join(h.root, 'wakecycle', `lane.${SID}`), JSON.stringify({ lane: 'solo', pid: w.pid, provider: 'hermes', at: new Date().toISOString() }) + '\n');
+  }
+  return { ...h, gw, win };
+}
+const foldRows = (h) => readFileSync(join(h.root, 'ladder', 'folds.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await pause(250); } return false; }
 
 {
   const h = hub();
@@ -111,5 +141,47 @@ function sleep(h) {
     r.status === 1 && /"kind":"trim-failed"/.test(events) && readFileSync(join(h.root, 'ladder', 'folds.jsonl'), 'utf8') === '' && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')), `${r.status} ${events.slice(-200)}`);
 }
 
+// The agent's own fold (RAN 12/02, anima_dev/nightwatch_hermes_lane_plan.md): the ritual runs sleep.mjs inside the
+// agent's turn, which runs in the gateway, so `gateway stop` refuses until the turn ends. sleep.mjs returns at once and
+// folds from its own session after the turn: the stop (the turn-ended detector), the window ended, then the fold.
+{
+  const h = await liveHub();
+  const t0 = Date.now();
+  const r = sleep(h, '--wait-turn-ms', '30000');
+  check('self-fold: with the gateway live, sleep.mjs returns at once (exit 0) and says the fold runs when this turn ends',
+    r.status === 0 && Date.now() - t0 < 15_000 && /when this turn ends/.test(r.stdout + r.stderr), `${r.status} ${Date.now() - t0}ms ${(r.stdout + r.stderr).slice(-300)}`);
+  check('self-fold: nothing is folded while the turn is live', foldRows(h).length === 0 && alive(h.gw.pid));
+  await pause(4000);
+  check('self-fold: still nothing while the turn is live (the stop keeps refusing; never --yes)', foldRows(h).length === 0 && alive(h.gw.pid) && alive(h.win),
+    (existsSync(join(h.home, 'fakebin.log')) ? readFileSync(join(h.home, 'fakebin.log'), 'utf8') : '').split('\n').filter((l) => /gateway stop/.test(l)).length);
+  // the checkpoint the agent writes after sleep.mjs, in the same turn, is the one folded
+  writeFileSync(join(h.root, 'checkpoint.md'), '# checkpoint\nThe CHECKPOINT word is LARCH.\n');
+  rmSync(join(h.home, '.turnlive'));
+  const folded = await until(() => foldRows(h).length === 1);
+  check('self-fold: once the turn ends, the fold lands (one row, in place)', folded && foldRows(h)[0]?.method === 'in-place', foldRows(h));
+  check('self-fold: the gateway and the window were ended first', !alive(h.gw.pid) && !alive(h.win), { gw: alive(h.gw.pid), win: alive(h.win) });
+  check('self-fold: the checkpoint written after sleep.mjs is the one in SOUL.md', /LARCH/.test(readFileSync(join(h.home, 'SOUL.md'), 'utf8')));
+  check('self-fold: next-wake written', existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+  const log = existsSync(join(h.root, 'wakecycle', 'hermes-fold.solo.log')) ? readFileSync(join(h.root, 'wakecycle', 'hermes-fold.solo.log'), 'utf8') : '(no log)';
+  check('self-fold: the background fold logs to wakecycle/hermes-fold.<lane>.log, naming the window it ended', /ended hermes window pid \d+/.test(log), log.slice(-400));
+}
+{
+  const h = await liveHub({ window: false });
+  const r = sleep(h, '--wait-turn-ms', '3000');
+  check('self-fold, the turn never ends: returns at once all the same', r.status === 0);
+  const gaveUp = await until(() => existsSync(join(h.root, 'events.jsonl')) && /"kind":"trim-failed"/.test(readFileSync(join(h.root, 'events.jsonl'), 'utf8')), 15_000);
+  check('self-fold, the turn never ends: the background fold gives up loudly (trim-failed), folds nothing, and the gateway stays up',
+    gaveUp && foldRows(h).length === 0 && alive(h.gw.pid) && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+}
+{
+  // gateway down (the orphan floor's path: nightshift ended the window and the gateway first): folds inline, as before,
+  // and the quiet gate still holds for an inline fold
+  const h = hub();
+  { const d = new DatabaseSync(join(h.home, 'state.db')); d.prepare('update sessions set last_activity_at = ? where id = ?').run(Date.now() / 1000, SID); d.close(); }
+  const r = sleep(h);
+  check('inline (no live gateway): a session active just now is still refused by the quiet gate', r.status === 1 && /is live: last activity/.test(r.stderr), `${r.status} ${r.stderr.slice(-300)}`);
+}
+
+for (const p of procs) { try { p.kill(); } catch {} }
 for (const r of roots) rmSync(r, { recursive: true, force: true });
 process.exit(fails ? 1 : 0);
