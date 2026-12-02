@@ -88,3 +88,16 @@ export function tailProblems(tail) {
   for (const c of called) if (!answered.has(c)) problems.push(`tool call ${c} has no result in the kept tail`);
   return problems;
 }
+
+/**
+ * Whether a Hermes wake was given its head (leg 2). `prompt` is the session's stored system prompt
+ * (`system_prompts` by `sessions.system_prompt_hash`) read after the wake's first turn; `head` is what wake.sh wrote
+ * to SOUL.md for this wake (last-head.<lane>), or null when no head was saved for it. A rebuilt prompt holds SOUL.md
+ * verbatim (RAN on three real homes, 12/01), so the head must be a substring; Hermes may drop its trailing newline.
+ * A head cut in its middle by context_file_max_chars (probe P3) is missing, as it should be.
+ */
+export function hermesHeadWitness({ prompt, head }) {
+  if (head == null) return { status: 'unwitnessed' };
+  if (typeof prompt !== 'string' || !prompt) return { status: 'missing' };
+  return prompt.includes(head) || prompt.includes(head.trimEnd()) ? { status: 'ok' } : { status: 'missing' };
+}

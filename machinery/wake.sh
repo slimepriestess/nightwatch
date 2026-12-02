@@ -88,6 +88,39 @@ if [ "$WEFT_PROVIDER" = codex ]; then
     exit 7
   fi
 fi
+# A hermes lane (anima_dev/nightwatch_hermes_lane_plan.md, leg 2) runs the lane's own hermes (lanes.<lane>.hermesBin)
+# in its own HERMES_HOME (lanes.<lane>.hermesHome). Before anything is written, each of Ra's rulings is checked
+# through Hermes's own `config get`, which prints the RESOLVED value: a misspelled key, a deleted config or a home's
+# first load all resolve to Hermes's defaults, which turn borrowed logins, the review fork and compaction back on
+# (probe P7). Any ruling not in effect refuses the wake, naming it.
+if [ "$WEFT_PROVIDER" = hermes ]; then
+  HERMES_HOME_DIR="$("$NODE" "$WAKECYCLE_DIR/config.mjs" get "lanes.$LANE.hermesHome" 2>/dev/null)" || HERMES_HOME_DIR=""
+  HERMES_BIN="$("$NODE" "$WAKECYCLE_DIR/config.mjs" get "lanes.$LANE.hermesBin" 2>/dev/null)" || HERMES_BIN=""
+  case "$HERMES_HOME_DIR" in "~/"*) HERMES_HOME_DIR="$HOME/${HERMES_HOME_DIR#\~/}" ;; esac
+  if [ -z "$HERMES_HOME_DIR" ] || [ -z "$HERMES_BIN" ]; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: a hermes lane with no lanes.$LANE.hermesHome or hermesBin — refusing to launch" >> "$WEFT_LOG"
+    echo "WAKE FAILED: hermes lane $LANE has no hermesHome or hermesBin"
+    exit 7
+  fi
+  # A first wake starts `hermes chat`, which names its own session; with no id to register, the nightshift can't
+  # confirm the wake and would relaunch it (5 minutes, up to 3 times): three new sessions. Until Add agent creates a
+  # hermes lane's session itself (leg 4), a hermes first wake is refused.
+  if python3 -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get('firstWake') else 1)" "$NEXT" 2>/dev/null; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE REFUSED for $LANE: a first wake of a hermes lane has no session id to register (Add agent creates it, leg 4) — not waking" >> "$WEFT_LOG"
+    echo "WAKE REFUSED: hermes lane $LANE — a first wake comes with Add agent (leg 4)"
+    exit 7
+  fi
+  for RULING in auth.adopt_external_logins=false nous.guest=false compression.enabled=false curator.enabled=false \
+                auxiliary.background_review.enabled=false model.provider=openrouter; do
+    KEY="${RULING%%=*}"; WANT="${RULING#*=}"
+    GOT="$(HERMES_HOME="$HERMES_HOME_DIR" "$HERMES_BIN" config get "$KEY" 2>/dev/null | tail -n 1)"
+    if [ "$GOT" != "$WANT" ]; then
+      echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE REFUSED for $LANE: hermes reports $KEY = ${GOT:-<nothing>}, not $WANT (Ra's rulings; a default here means the config isn't being read) — not waking" >> "$WEFT_LOG"
+      echo "WAKE REFUSED: hermes lane $LANE — $KEY is ${GOT:-<nothing>}, not $WANT"
+      exit 7
+    fi
+  done
+fi
 # A first-wake receipt (lane-add/init writes it) has no tail to resume:
 # a brand-new lane starts a FRESH session — same head, same registry
 # confirmation, no --resume (design: nightwatch_lane_creation.md).
@@ -134,7 +167,7 @@ CP=$(python3 -c "import json;print(json.load(open('$NEXT')).get('checkpoint','')
 if [ -z "${WEFT_WAKE_DOUBLE_OK:-}" ]; then
   FROM=$(python3 -c "import json;print(json.load(open('$NEXT')).get('from',''))")
   # The runtime's own resume command: claude's `--resume <id>`, codex's `resume <id>`.
-  if [ "$WEFT_PROVIDER" = codex ]; then RESUMES="codex resume"; else RESUMES="claude --resume"; fi
+  if [ "$WEFT_PROVIDER" = codex ]; then RESUMES="codex resume"; elif [ "$WEFT_PROVIDER" = hermes ]; then RESUMES="hermes --resume"; else RESUMES="claude --resume"; fi
   if [ -z "$FIRSTWAKE" ] && { pgrep -f "$RESUMES $SID" >/dev/null 2>&1 || { [ -n "$FROM" ] && pgrep -f "$RESUMES $FROM" >/dev/null 2>&1; }; }; then
     echo "ALREADY AWAKE: a live $WEFT_PROVIDER process already resumes this receipt (tail $SID). WEFT_WAKE_DOUBLE_OK=1 to force."
     echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake refused for $LANE: receipt tail already resumed by a live process" >> "$WEFT_LOG"
@@ -143,7 +176,8 @@ if [ -z "${WEFT_WAKE_DOUBLE_OK:-}" ]; then
   if ! python3 - "$STATE_DIR" "$LANE" "$WEFT_PROVIDER" <<'DOUBLEEOF'
 import json, os, subprocess, sys
 wc, lane = sys.argv[1], sys.argv[2]
-runtime = 'codex' if sys.argv[3] == 'codex' else 'claude'
+# A hermes lane's registry pid is the wake.sh that waits on hermes (no SessionStart hook to name hermes's own).
+runtime = {'codex': 'codex', 'hermes': 'wake.sh'}.get(sys.argv[3], 'claude')
 for f in os.listdir(wc):
     if not f.startswith('lane.'): continue
     try:
@@ -305,6 +339,47 @@ if [ "$WEFT_PROVIDER" = codex ]; then
   fi
   set -- "$@" -c "developer_instructions=$DEV_INSTR"
   export CODEX_HOME="$CODEX_HOME_DIR"
+elif [ "$WEFT_PROVIDER" = hermes ]; then
+  # The head goes in the lane's own SOUL.md: the user-authored slot, where a quoted correction warns and still loads
+  # (probe P3), and a builder input, so `refresh-prompts` puts it in the stored prompt on the next turn (P2, P6).
+  # Atomic, so a half-written file is never what a turn reads. Then `hermes --resume <id>` and nothing else: Hermes
+  # refuses creation overrides on a resume ("Resume retains gateway session policy", leg 1's real run). A first wake
+  # starts a fresh classic chat.
+  # SOUL.md is loaded up to context_file_max_chars, and a longer one is cut in its MIDDLE (probe P3), so the whole head
+  # (the checkpoint and this wake's lines) has to fit. Read through Hermes's own `config get` (the resolved value).
+  CAP="$(HERMES_HOME="$HERMES_HOME_DIR" "$HERMES_BIN" config get context_file_max_chars 2>/dev/null | tail -n 1)"
+  HEAD_CHARS="$("$NODE" -e 'process.stdout.write(String([...require("fs").readFileSync(process.argv[1], "utf8")].length))' "$HEAD" 2>/dev/null)" || HEAD_CHARS=""
+  case "$CAP" in ''|*[!0-9]*) CAP_BAD=1 ;; *) CAP_BAD= ;; esac
+  if [ -n "$CAP_BAD" ] || [ -z "$HEAD_CHARS" ] || [ "$HEAD_CHARS" -gt "$CAP" ]; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE REFUSED for $LANE: the head is ${HEAD_CHARS:-?} chars and hermes reports context_file_max_chars = ${CAP:-<nothing>}; SOUL.md past the cap is cut in its middle (probe P3) — not waking" >> "$WEFT_LOG"
+    echo "WAKE REFUSED: hermes lane $LANE — the head (${HEAD_CHARS:-?} chars) doesn't fit context_file_max_chars (${CAP:-unset})"
+    exit 7
+  fi
+  if ! { cp "$HEAD" "$HERMES_HOME_DIR/SOUL.md.tmp.$$" && mv -f "$HERMES_HOME_DIR/SOUL.md.tmp.$$" "$HERMES_HOME_DIR/SOUL.md"; }; then
+    rm -f "$HERMES_HOME_DIR/SOUL.md.tmp.$$" 2>/dev/null
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: couldn't write the head to $HERMES_HOME_DIR/SOUL.md — refusing an unauthored morning" >> "$WEFT_LOG"
+    echo "WAKE FAILED: hermes lane $LANE — the head couldn't be written to SOUL.md"
+    exit 7
+  fi
+  export HERMES_HOME="$HERMES_HOME_DIR"
+  if [ -z "$FIRSTWAKE" ]; then
+    if ! "$HERMES_BIN" sessions refresh-prompts --session "$SID" >/dev/null 2>&1; then
+      echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: hermes sessions refresh-prompts failed for $SID — the stored prompt would keep yesterday's head" >> "$WEFT_LOG"
+      echo "WAKE FAILED: hermes lane $LANE — refresh-prompts failed"
+      exit 7
+    fi
+    set -- --resume "$SID"
+  fi
+  # Register the session before launching it: Hermes has no SessionStart hook here, and the nightshift confirms a
+  # wake by a lane.<id> entry written after the launch. The pid is this script's: it waits on hermes (below), so it
+  # lives exactly as long as the session.
+  if ! printf '{"lane":"%s","pid":%d,"provider":"hermes","at":"%s"}\n' "$LANE" "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATE_DIR/lane.$SID.tmp.$$" \
+     || ! mv -f "$STATE_DIR/lane.$SID.tmp.$$" "$STATE_DIR/lane.$SID"; then
+    rm -f "$STATE_DIR/lane.$SID.tmp.$$" 2>/dev/null
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: couldn't register $SID in $STATE_DIR — the nightshift couldn't confirm the wake" >> "$WEFT_LOG"
+    echo "WAKE FAILED: hermes lane $LANE — couldn't register the session"
+    exit 7
+  fi
 else
   set -- --append-system-prompt-file "$HEAD" --system-prompt-snapshot off
   [ -n "$MODEL" ] && set -- --model "$MODEL" "$@"
@@ -357,7 +432,9 @@ import(process.argv[1]).then((m) => {
   if (why) { console.log(`REFUSED ${why}`); process.exitCode = 3; } else process.stdout.write(v);
 });' "file://$WAKECYCLE_DIR/config.mjs" "$LANE" 2>/dev/null)"
   case $? in
-    0) [ -n "$WAKE_PROMPT" ] && set -- "$@" "$WAKE_PROMPT" ;;
+    0) if [ -n "$WAKE_PROMPT" ] && [ "$WEFT_PROVIDER" = hermes ]; then
+         echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: lanes.$LANE.wakePrompt not passed to a hermes lane yet (no confirmed slot on a resume; leg 4)" >> "$WEFT_LOG"
+       elif [ -n "$WAKE_PROMPT" ]; then set -- "$@" "$WAKE_PROMPT"; fi ;;
     3) echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: lanes.$LANE.wakePrompt ignored (${WAKE_PROMPT#REFUSED }); waking without a prompt" >> "$WEFT_LOG" ;;
     *) echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: couldn't read lanes.$LANE.wakePrompt; waking without a prompt" >> "$WEFT_LOG" ;;
   esac
@@ -374,6 +451,8 @@ if [ "$WEFT_PROVIDER" = codex ]; then
   CLAUDE_BIN="$("$NODE" "$WAKECYCLE_DIR/config.mjs" get paths.codexBin 2>/dev/null)" || CLAUDE_BIN=""
   [ -n "$CLAUDE_BIN" ] && [ -x "$CLAUDE_BIN" ] || CLAUDE_BIN=codex
 fi
+# A hermes lane runs the lane's own hermes (checked above).
+[ "$WEFT_PROVIDER" = hermes ] && CLAUDE_BIN="$HERMES_BIN"
 if [ -n "${WEFT_WAKE_EXEC:-}" ]; then exec "$CLAUDE_BIN" "$@"; fi
 "$CLAUDE_BIN" "$@" 2>"$STDERR_CAP"
 RC=$?
