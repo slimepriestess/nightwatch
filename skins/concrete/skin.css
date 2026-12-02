@@ -740,8 +740,11 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
 .nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane ~ .nw-lane) { flex-grow: 3; }
 .nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane ~ .nw-lane ~ .nw-lane) { flex-grow: 4; }
 .nw-app[data-full="true"] .nw-persona > :is(:not(.nw-lane), .nw-add) { grid-column: 1 / -1; }
-/* Minimal stays one rectangle (its "sane" shape): room no card uses is the sunk panel, as in the side-by-side app */
-:root[data-skin="minimal"] .nw-app[data-full="true"] .nw-lanes { background: var(--nw-sunk); }
+/* The room no card uses is a backdrop in the skin's own material (--nw-full-backdrop; the sunk panel by default):
+   Minimal stays one rectangle, its "sane" shape, and every other skin extends its own surface to the screen. */
+.nw-app[data-full="true"] .nw-lanes { background: var(--nw-full-backdrop, var(--nw-sunk)); }
+/* A card keeps its own height, as in Vertical (whose stretch is sideways in its flex column, but would be downward here) */
+.nw-app[data-full="true"] .nw-persona > .nw-lane { align-self: start; }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) .nw-persona > [data-part="persona-card"] { gap: 0; }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] { padding: 9px 6px 9px 12px; } /* a card header's metrics: the badge sits where a card's avatar does */
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] > [data-part="persona-toggle"] { margin-left: auto; }
