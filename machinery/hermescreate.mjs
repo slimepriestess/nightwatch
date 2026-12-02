@@ -94,7 +94,11 @@ export async function modelListing(model, { fetchJson = async (url) => (await fe
   let body;
   try { body = await fetchJson('https://openrouter.ai/api/v1/models'); } catch { return { reachable: false, listed: null, window: null }; }
   if (!Array.isArray(body?.data)) return { reachable: false, listed: null, window: null };
-  const m = body.data.find((x) => x?.id === model);
+  // A variant suffix OpenRouter takes at request time (":nitro" and the like) isn't on the list itself, while its model
+  // is (Sonnet's #107 question): the model before the colon answers for it. A typo before the colon stays a typo.
+  let m = body.data.find((x) => x?.id === model);
+  const variant = !m && /^(.+):[a-z0-9-]+$/.exec(model);
+  if (variant) m = body.data.find((x) => x?.id === variant[1]);
   const n = Number(m?.context_length);
   return { reachable: true, listed: !!m, window: Number.isFinite(n) && n > 0 ? n : null };
 }
