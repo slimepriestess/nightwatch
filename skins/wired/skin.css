@@ -757,6 +757,17 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
 .nw-app[data-layout="column"] .nw-lanes { display: flex; align-items: start; gap: inherit; }
 .nw-app[data-layout="column"] .nw-persona { display: flex; flex-direction: column; gap: inherit; width: var(--nw-lane-w, 236px); }
 .nw-app[data-layout="column"] .nw-persona > * { align-self: stretch; width: auto; justify-self: stretch; }
+
+/* Fullscreen (nightwatch#106; Ra, 12/02: "the window is sized to the screen", not the OS's fullscreen): Vertical,
+   filling the screen. The shell pins the app to the canvas; here the lanes take all the room right of the panel
+   column. Each persona keeps Vertical's own column, one card wide, its agents running down beneath its card (Ra:
+   a persona card as wide as its agents "looks goofy"), and the personas sit side by side across the top. */
+/* (data-layout too: Vertical's own column rule is that specific, and this one comes after it) */
+.nw-app[data-layout="column"][data-full="true"] { grid-template-columns: var(--col-panel-w) minmax(0, 1fr); }
+.nw-app[data-full="true"] .nw-lanes { align-self: stretch; min-width: 0; min-height: 0; overflow: auto; }
+/* The room no card uses is a backdrop in the skin's own material (--nw-full-backdrop; the sunk panel by default):
+   Minimal stays one rectangle, its "sane" shape, and every other skin extends its own surface to the screen. */
+.nw-app[data-full="true"] .nw-lanes { background: var(--nw-full-backdrop, var(--nw-sunk)); }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) .nw-persona > [data-part="persona-card"] { gap: 0; }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] { padding: 9px 6px 9px 12px; } /* a card header's metrics: the badge sits where a card's avatar does */
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] > [data-part="persona-toggle"] { margin-left: auto; }
