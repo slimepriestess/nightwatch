@@ -169,9 +169,9 @@ const drawn = (part) => `getComputedStyle(document.querySelector('${A} [data-par
 const hermesRows = `[${drawn('model-claude')}, ${drawn('model-codex')}, ${drawn('model-hermes')}, ${drawn('hermes-telemetry')}]`;
 await check('Hermes rows are hidden on Claude Code', hermesRows, [true, false, false, false]);
 await set(AF('provider'), 'hermes'); await tick();
-await check('Hermes shows its model and the telemetry question (unticked), hides the others, disables adopting, and blanks the fold target for "from the model"',
+await check('Hermes shows its model and the telemetry question (unticked), hides the others, disables adopting, and blanks the fold target to "auto" (from the model)',
   `[...${hermesRows}, document.querySelector('${AF('hermesTelemetry')}').checked, document.querySelector('${AF('first')} option[value="adopt"]').disabled, document.querySelector('${AF('targetK')}').value, document.querySelector('${AF('targetK')}').placeholder, document.querySelector('${AF('hermesModel')}').value]`,
-  [false, false, true, true, false, true, '', 'from the model', 'deepseek/deepseek-v4.1-flash-1017']);
+  [false, false, true, true, false, true, '', 'auto', 'deepseek/deepseek-v4.1-flash-1017']);
 await set(AF('id'), 'kite');
 await click(`${A} [data-action="plan-lane"]`); await tick();
 await check('a Hermes agent\'s spec: provider hermes, its model, telemetry false as unticked, and no fold target (the machinery takes it from the model)', lastCall('plan'),

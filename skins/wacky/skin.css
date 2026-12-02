@@ -236,7 +236,7 @@ button { cursor: pointer; }
   flex: 1; min-width: 0; width: 100%; padding: 1px 4px; border: 0; border-bottom: 2px solid var(--mw-ink); background: transparent; font: 13px var(--mw-font); }
 .nw-lane [data-part="settings"] input[type="number"] { flex: 0 0 56px; }
 .nw-lane [data-part="settings"] label i { font-style: normal; }
-.nw-lane [data-part="settings"] [data-part="armed"] > span, .nw-add [data-part="armed"] > span { width: auto; flex: 1; }
+.nw-lane [data-part="settings"] [data-part="armed"] > span, .nw-add :is([data-part="armed"], [data-part="hermes-telemetry"]) > span { width: auto; flex: 1; }
 [data-part="buttons"] { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
 [data-part="buttons"] button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 2px solid var(--mw-ink); border-radius: 99px; background: none; font: 700 12px var(--mw-font); color: var(--mw-ink); }
 [data-part="buttons"] button[data-primary="true"] { background: var(--mw-ink); color: var(--mw-paper); }

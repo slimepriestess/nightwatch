@@ -770,7 +770,7 @@
       if ((codex || hermes) && first && first.value === 'adopt') { first.value = 'fresh'; const row = $('[data-part="adopt"]', slot); if (row) row.hidden = true; }
       const tk = field(slot, 'targetK');
       if (tk) {
-        if (hermes) { if (tk.value === '250') tk.value = ''; tk.placeholder = 'from the model'; }
+        if (hermes) { if (tk.value === '250') tk.value = ''; tk.placeholder = 'auto'; }
         else { if (tk.value === '') tk.value = '250'; tk.placeholder = ''; }
       }
     } else if (t.matches('.nw-add [data-field="first"]')) {
