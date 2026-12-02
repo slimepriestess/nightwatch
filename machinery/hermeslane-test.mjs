@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, endWindow, closeHermesSession, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -181,11 +181,13 @@ try {
   // The close (Sonnet's #105 read, blocking): stopping the gateway alone leaves the window's wake.sh waiting on its
   // hermes, so the #98 guard reads the lane ALREADY AWAKE and refuses the next wake. A close ends the window too.
   const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  const standInWake = async (d, sid) => {
+  const standInWake = async (d, sid, { ignoresTerm = false } = {}) => {
     // a stand-in wake.sh: waits on its hermes child (`<bin> --resume <sid>`), then goes on, as the real one does to
-    // close its Terminal window
+    // close its Terminal window. `ignoresTerm`: the child shrugs off SIGTERM, as Hermes's CLI does for up to 60 s
+    // (its graceful unwind wedges; its signal-armed exit watchdog fires at 2x HERMES_EXIT_WATCHDOG_S; Sonnet's #105 re-check)
     const marker = join(d, 'went-on'), sh = join(d, 'wake.sh');
-    writeFileSync(sh, `"${process.execPath}" -e 'setTimeout(() => {}, 120000)' -- /x/hermes --resume ${sid}\necho went-on > "${marker}"\n`);
+    const body = ignoresTerm ? 'process.on(\\"SIGTERM\\", () => {}); setTimeout(() => {}, 120000)' : 'setTimeout(() => {}, 120000)';
+    writeFileSync(sh, `"${process.execPath}" -e "${body}" -- /x/hermes --resume ${sid}\necho went-on > "${marker}"\n`);
     const w = spawn('sh', [sh], { stdio: 'ignore' }); procs.push(w);
     await sleep(300);
     return { w, marker, row: { lane: 'lark', pid: w.pid, provider: 'hermes', at: new Date().toISOString() } };
@@ -245,6 +247,43 @@ try {
     assert.deepEqual(closed, ['h1', 'h2']);
     assert.deepEqual(killed, [11, 12], 'a hermes session\'s pid is never SIGTERMed bare: hermesClose identifies it');
     assert.throws(() => endSession(15, { provider: 'hermes', sessionId: 'h3', r: { window: null, gateway: null, notes: ['not a gateway now', 'no window'] } }, deps), /not a gateway now; no window/);
+  });
+  await check('ending a window that shrugs off SIGTERM: a bounded grace, then SIGKILL of the re-identified client', async () => {
+    const d = scratch('stubborn');
+    const { row, marker } = await standInWake(d, SID, { ignoresTerm: true });
+    const win = hermesWindow(row, SID);
+    const t0 = Date.now();
+    const r = endWindow(win, { graceMs: 800, wakeWaitMs: 1500 });
+    assert.equal(r.how, 'kill', JSON.stringify(r));
+    assert.ok(Date.now() - t0 < 5000, 'bounded: ' + (Date.now() - t0) + ' ms');
+    await sleep(300);
+    assert.equal(alive(win.pid), false, 'the client is gone');
+    assert.ok(existsSync(marker), 'and its wake.sh went on');
+  });
+  await check('ending a window that heeds SIGTERM: no SIGKILL', async () => {
+    const d = scratch('heeds');
+    const { row } = await standInWake(d, SID);
+    const r = endWindow(hermesWindow(row, SID), { graceMs: 3000, wakeWaitMs: 1500 });
+    assert.equal(r.how, 'term', JSON.stringify(r));
+  });
+  await check('no SIGKILL to a pid that is no longer the window (its command changed during the grace)', () => {
+    const sent = [];
+    let n = 0;
+    const deps = { graceMs: 300, wakeWaitMs: 0, kill: (p, sig) => sent.push(sig), alive: () => true,
+      commandOf: () => (n++ ? 'something else' : 'x --resume y'), childrenOf: () => [77] };
+    const r = endWindow({ pid: 77, wakePid: 76, command: 'x --resume y' }, deps);
+    assert.deepEqual(sent, ['SIGTERM'], 'only the SIGTERM');
+    assert.equal(r.how, 'unidentified');
+  });
+  await check('closing a hermes session logs what it ended, from the session\'s own registry row (Sonnet\'s survivor)', async () => {
+    const d = scratch('closelog');
+    const { row } = await standInWake(d, SID);
+    const gw = await stand(GW_ARGS);
+    const lines = [];
+    const r = closeHermesSession({ pid: gw.pid, sessionId: SID, provider: 'hermes', row }, { log: (l) => lines.push(l), graceMs: 3000, wakeWaitMs: 1500 });
+    assert.ok(r.window && r.gateway === gw.pid, JSON.stringify(r));
+    assert.match(lines.join('\n'), /ended hermes window pid \d+ \(wake\.sh \d+'s hermes --resume local-ab…; term after/);
+    assert.match(lines.join('\n'), new RegExp(`stopped hermes gateway pid ${gw.pid}`));
   });
   await check('live hermes sessions carry their registry row, so a close can find the window', async () => {
     const home = scratch('rowcarry'); const wc = scratch('rowcarry-wc');
