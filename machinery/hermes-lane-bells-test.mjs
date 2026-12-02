@@ -86,7 +86,7 @@ try {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const notes = spoolNotes(h);
     assert.equal(notes.length, 1, notes.join());
-    assert.match(notes[0], /^\d+-bell\.txt$/);
+    assert.match(notes[0], /^\d+-[0-9a-f]{8}-bell\.txt$/);
     const [key, ...text] = readFileSync(join(h.home, 'nightwatch-spool', notes[0]), 'utf8').split('\n');
     assert.equal(key, '', 'Hermes picks the session (the lane home runs one)');
     assert.match(text.join('\n'), /Sleep-bell for the lark lane/);
@@ -116,6 +116,14 @@ try {
     const r = nightshift(h, '--ring', 'lark');
     assert.deepEqual(spoolNotes(h), []);
     assert.match(readFileSync(h.log, 'utf8'), /bell FAILED for lark: no nightwatch-bell plugin in the lane's HERMES_HOME — the note would never be heard/);
+    assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-failed".*"alarm":true/);
+  });
+
+  await check('--ring when the note can\'t be written: a loud bell-failed, not a quiet log (Sonnet\'s N12)', async () => {
+    const h = await hub();
+    writeFileSync(join(h.home, 'nightwatch-spool'), 'a file where the spool directory should be');
+    const r = nightshift(h, '--ring', 'lark');
+    assert.match(readFileSync(h.log, 'utf8'), /bell FAILED for lark \(hermes session local-cd…\)/);
     assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-failed".*"alarm":true/);
   });
 

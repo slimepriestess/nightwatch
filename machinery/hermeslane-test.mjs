@@ -54,6 +54,10 @@ try {
     assert.equal(startMatches(179619206048, { epochMs: 1796192060000 }), true, 'the 12/01 RAN pair');
     assert.equal(startMatches(179619206048, { epochMs: 1796192058000 }), false, 'two seconds older: another process');
     assert.equal(startMatches(179619206048, { epochMs: 1796192063000 }), false, 'three seconds younger: another process');
+    assert.equal(startMatches(179619205900, { epochMs: 1796192060000 }), true, 'the lower bound: a second before ps\'s');
+    assert.equal(startMatches(179619205899, { epochMs: 1796192060000 }), false, 'just past the lower bound');
+    assert.equal(startMatches(179619206199, { epochMs: 1796192060000 }), true, 'the upper bound: under two seconds after');
+    assert.equal(startMatches(179619206200, { epochMs: 1796192060000 }), false, 'two seconds after: another process');
     assert.equal(startMatches(NaN, { epochMs: 1 }), false);
     assert.equal(startMatches(1, null), false);
   });
@@ -101,6 +105,9 @@ try {
     assert.equal(hermesQuietMs(scratch('nodb'), SID, now), null, 'no state.db');
     assert.equal(hermesQuietMs(null, SID, now), null);
     assert.equal(hermesSessionRow(home, SID).endedAt, null);
+    const odd = scratch('oddrows'); stateDb(odd, [{ id: 'local-blank', started: now / 1000 - 40, last: '' }, { id: 'local-junk', started: 'x', last: 'never' }]);
+    assert.equal(hermesQuietMs(odd, 'local-blank', now), 40_000, 'a blank last_activity_at falls back to started_at, never to the epoch (Sonnet\'s H15)');
+    assert.equal(hermesQuietMs(odd, 'local-junk', now), null, 'nothing readable: unknown, which is not quiet');
   });
 
   await check('live hermes sessions: the lane\'s newest hermes row, on a live gateway, with its session in the store and not ended', async () => {
@@ -146,6 +153,7 @@ try {
     assert.equal(rowWakeRuns({ pid: 4242, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => true }), true);
     assert.equal(rowWakeRuns({ pid: 4242, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => false }), false, 'dead by kill(0), whatever ps last said');
     assert.equal(rowWakeRuns({ pid: 1, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => true }), false, 'pid 1 is never a wake.sh of ours');
+    assert.equal(rowWakeRuns({ pid: 4242, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => true, startedMs: () => null }), false, 'a start ps can\'t read proves nothing (Sonnet\'s H7)');
   });
 
   await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome or no bell plugin to hear it', () => {
@@ -161,9 +169,12 @@ try {
   await check('a bell note lands whole in the spool, under a name the plugin\'s *.txt glob takes, and nothing else', () => {
     const home = scratch('drop');
     const f = dropBellNote({ hermesHome: home, text: 'Sleep bell: fold now.', now: 1234 });
-    assert.equal(f, join(home, BELL_SPOOL, '1234-bell.txt'));
+    assert.match(f, new RegExp(`^${join(home, BELL_SPOOL)}/1234-[0-9a-f]{8}-bell\\.txt$`));
     assert.equal(readFileSync(f, 'utf8'), '\nSleep bell: fold now.', 'first line the session key (empty), then the text');
-    assert.deepEqual(readdirSync(join(home, BELL_SPOOL)), ['1234-bell.txt'], 'no temporary file left behind');
+    assert.deepEqual(readdirSync(join(home, BELL_SPOOL)), [f.split('/').pop()], 'no temporary file left behind');
+    const twin = dropBellNote({ hermesHome: home, text: 'second bell, same millisecond', now: 1234 });
+    assert.notEqual(twin, f, 'two bells in one millisecond are two notes (Sonnet\'s #105 read)');
+    assert.equal(readFileSync(f, 'utf8'), '\nSleep bell: fold now.', 'the first is not replaced');
     const k = dropBellNote({ hermesHome: home, text: 'x', sessionKey: 'agent:main:local', now: 1235 });
     assert.equal(readFileSync(k, 'utf8').split('\n')[0], 'agent:main:local');
   });

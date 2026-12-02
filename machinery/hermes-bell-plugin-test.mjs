@@ -72,6 +72,16 @@ second = nb.ring_one(note, lambda *a, **k: calls.append(1) or True, pid=8)
 print(json.dumps({'first': first.name if first else None, 'second': second, 'calls': len(calls)}))`);
     assert.deepEqual(got, { first: '.claimed-7-1-bell.txt', second: 'taken', calls: 0 });
   });
+  check('a scan never lists another process\'s claim (Sonnet\'s #105 read: pathlib\'s glob includes dotfiles)', () => {
+    const d = scratch();
+    writeFileSync(join(d, '.claimed-7-1-bell.txt'), '\nmid-inject in gateway 7');
+    writeFileSync(join(d, '2-bell.txt'), '\nfresh');
+    const got = py(`calls = []
+out = nb.ring_all(${JSON.stringify(d)}, lambda c, role='user', session_key=None: calls.append(c) or True, pid=8)
+print(json.dumps({'out': out, 'calls': calls}))`);
+    assert.deepEqual(got, { out: ['injected'], calls: ['[nightwatch bell] fresh'] }, 'the claimed note is gateway 7\'s; only the fresh one is rung');
+    assert.deepEqual(readdirSync(d), ['.claimed-7-1-bell.txt'], 'a claim left by a crash stays as evidence and is never rung again');
+  });
 } finally {
   for (const r of roots) rmSync(r, { recursive: true, force: true });
 }
