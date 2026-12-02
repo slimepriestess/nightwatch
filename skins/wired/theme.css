@@ -1,8 +1,9 @@
 /* Nightwatch skin: Wired (contract v0.10). A black-glass 1980s receiver, lit like a VFD.
    Ra's brief and rulings, 12/01 (reference board: anima_dev/wired_skin_refs/): VFD hi-fi, black-glass Pioneer,
    Serial Experiments Lain, and Evangelion's in-world 80s VFD/LCARS-ish UI.
-   - The modules are flat indigo night (Lain's #151551 family), no gradient.
-   - Every readout sits in a black-glass display well, with faint filament lines across it.
+   - The whole app is one big VFD (Ra, 12/01 round 2): black on black, every surface the same near-black glass
+     with faint filament lines across it, on minimal's rectangular rack (1px seams, no separate floating panels).
+     Readouts sit in slightly deeper wells. (Round 1's indigo modules were my misreading of the board's page ground.)
    - Lit text is dot-matrix (DotGothic16, SIL OFL, shipped in fonts/) in VFD pale blue: a near-white core with a
      cyan halo, sampled from photos (core #d2f7f5, bloom #3aa6c4, fringe #006090). Unlit things stay as ghosts
      (#2b2626), never vanish.
@@ -28,31 +29,31 @@
   --am: #de8d23; --am-core: #ffe4bd; --am-glow: 0 0 1px #ffe4bd, 0 0 6px #f0a040, 0 0 14px #de8d23;
   --rd: #d81809; --rd-core: #ffd3c9; --rd-glow: 0 0 1px #ffd3c9, 0 0 6px #ff4a33, 0 0 14px #d81809;
   /* the ground and the glass */
-  --wd-night: #151551; --wd-night-2: #10104a;
-  --wd-glass: #050608;
+  --wd-night: #08090b; --wd-night-2: #0d0f12;
+  --wd-glass: #030405;
   --wd-wires: repeating-linear-gradient(180deg, transparent 0 9px, rgb(255 255 255 / .045) 9px 10px);
   --wd-well: var(--wd-wires), radial-gradient(130% 120% at 50% 0%, #0c1216, var(--wd-glass) 70%);
-  --wd-edge: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 -1px 0 rgb(0 0 0 / .55);
+  --wd-edge: inset 0 0 0 0 transparent; /* no highlight edges: one screen, divided by hairline seams */
   --wd-sunk: inset 0 1px 3px rgb(0 0 0 / .9), inset 0 0 0 1px rgb(0 0 0 / .8), 0 1px 0 rgb(255 255 255 / .06);
-  --nw-seam: rgb(255 255 255 / .07);
+  --nw-seam: #1b1e23;
   --nw-surface: var(--wd-night);
   --nw-sunk: var(--wd-glass);
-  --nw-ink: #c9cde3;
-  --nw-ink-2: #8a8fb8;
+  --nw-ink: #c4cdd1;
+  --nw-ink-2: #7f8b92;
   --nw-hover: rgb(255 255 255 / .05);
-  --nw-awake: var(--vf); --nw-belled: var(--am); --nw-folding: #9fd8e6; --nw-sleeping: #4a4a78;
+  --nw-awake: var(--vf); --nw-belled: var(--am); --nw-folding: #9fd8e6; --nw-sleeping: #3d4a55;
   --nw-orphaned: #ff7a66; --nw-failed: var(--rd); --nw-ok: #7f9fb0; --nw-manual: #b9c3e6; --nw-warn: var(--am);
-  --nw-tip-bg: #0a0a24; --nw-tip-ink: #d6dbf0;
+  --nw-tip-bg: #0b0d10; --nw-tip-ink: #d3dcdf;
 }
 
 /* @@BASE@@ (build_skins.py inserts minimal's layout here) */
 /* ================= Wired: the receiver ================= */
 body { color: var(--nw-ink); }
-.nw-app { gap: 6px; filter: drop-shadow(0 22px 40px rgb(0 0 0 / .55)) drop-shadow(0 0 1px rgb(0 0 0)); }
-/* flat indigo modules, a hairline seam where two meet */
+.nw-app { filter: drop-shadow(0 22px 40px rgb(0 0 0 / .6)) drop-shadow(0 0 1px rgb(0 0 0)); }
+/* one screen: every module the same near-black glass with the filament lines, minimal's 1px seams between them */
 .nw-head, .nw-controls, .nw-timeline, .nw-log, .nw-lane > header, .nw-lane [data-part="body"] > *, .nw-alarm, .nw-confirm, .nw-glyphs,
 .nw-add > [data-part="add"], .nw-add [data-part="add-form"],
-.nw-settings, .nw-setup, .nw-add [data-part="preview"] { background: var(--wd-night); outline: 0; box-shadow: var(--wd-edge); }
+.nw-settings, .nw-setup, .nw-add [data-part="preview"] { background: var(--wd-wires), var(--wd-night); outline: 1px solid var(--nw-seam); box-shadow: none; }
 
 /* the head: a silkscreened faceplate; the title is lit */
 .nw-head { height: 42px; }
@@ -63,7 +64,7 @@ body { color: var(--nw-ink); }
 /* the glyph: a small lit legend */
 .nw-glyph { --g: 14px; width: 14px; height: 8px; border-radius: 1px; background: var(--vf); box-shadow: 0 0 6px var(--vf-b), 0 0 14px var(--vf-f); -webkit-mask: none; mask: none; }
 .nw-glyph::before { display: none; }
-.nw-glyph[data-phase="night"] { background: #5c6aa8; box-shadow: 0 0 6px rgb(92 106 168 / .5); }
+.nw-glyph[data-phase="night"] { background: #4d6f7c; box-shadow: 0 0 6px rgb(58 166 196 / .35); }
 .nw-glyph[data-phase="belled"] { background: var(--am-core); box-shadow: 0 0 6px #f0a040, 0 0 14px var(--am); }
 .nw-glyph[data-phase="down"] { background: var(--ghost); box-shadow: none; }
 .nw-glyph[data-phase="alarm"] { background: var(--rd-core); box-shadow: 0 0 6px #ff4a33, 0 0 14px var(--rd); }
@@ -73,19 +74,19 @@ body { color: var(--nw-ink); }
 .nw-head [data-part="view-menu"] input { accent-color: var(--vf-b); }
 
 /* lanes: the header is a channel strip; the name is lit when the lane is up, a ghost when it sleeps */
-.nw-lane > header { border-radius: 0; background: var(--wd-night) !important; box-shadow: var(--wd-edge), inset 3px 0 0 -1px color-mix(in srgb, var(--state) 80%, transparent) !important; }
-.nw-lane > header:hover { background: linear-gradient(rgb(255 255 255 / .03), rgb(255 255 255 / .03)), var(--wd-night) !important; }
+.nw-lane > header { border-radius: 0; background: var(--wd-wires), var(--wd-night) !important; box-shadow: var(--wd-edge), inset 3px 0 0 -1px color-mix(in srgb, var(--state) 80%, transparent) !important; }
+.nw-lane > header:hover { background: linear-gradient(rgb(255 255 255 / .03), rgb(255 255 255 / .03)), var(--wd-wires), var(--wd-night) !important; }
 :is(.nw-lane [data-part="avatar"], .nw-persona [data-part="persona-avatar"]) { width: 5px; height: 24px; border-radius: 1px; font-size: 0; color: transparent; background: var(--state);
   box-shadow: 0 0 6px color-mix(in srgb, var(--state) 80%, transparent), 0 0 14px color-mix(in srgb, var(--state) 40%, transparent); }
 :is(.nw-lane[data-state="sleeping"] [data-part="avatar"], .nw-persona[data-state="sleeping"] [data-part="persona-avatar"]) { background: var(--ghost); box-shadow: none; }
 .nw-lane [data-part="name"] { font: 400 17px/1.1 var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: var(--vf-glow); }
-.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="name"] { color: #6f7396; text-shadow: none; }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="name"] { color: #56616a; text-shadow: none; }
 .nw-lane [data-part="model"] { font: 12px var(--nw-font); color: var(--nw-ink-2); }
 .nw-lane [data-part="state"] { font: 400 12px var(--wd-dot); letter-spacing: .08em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
 .nw-lane [data-part="state"] i { width: 6px; height: 6px; border-radius: 1px; box-shadow: 0 0 6px var(--state) !important; }
 .nw-lane[data-state="belled"] [data-part="state"] { color: var(--am-core); text-shadow: var(--am-glow); }
 .nw-lane:is([data-state="failed"], [data-state="orphaned"]) [data-part="state"] { color: var(--rd-core); text-shadow: var(--rd-glow); }
-.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="state"] { color: #6f7396; text-shadow: none; }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="state"] { color: #56616a; text-shadow: none; }
 .nw-lane [data-part="toggle"] { color: var(--nw-ink-2); }
 .nw-lane [data-part="facts"] { font-family: var(--nw-font); font-size: 12px; color: var(--nw-ink-2); }
 .nw-lane [data-part="facts"] time, .nw-lane [data-part="facts"] b { font-family: var(--wd-dot); color: var(--nw-ink); }
@@ -116,7 +117,7 @@ body { color: var(--nw-ink); }
 .nw-lane [data-part="mini"] { height: 3px; border-radius: 0; background: var(--ghost); }
 .nw-lane [data-part="mini"]::before { background: var(--vf); box-shadow: 0 0 4px var(--vf-b); }
 
-/* keys: flat indigo, a lit underline when active */
+/* keys: dark glass, a lit underline when active */
 .nw-lane [data-part="actions"] button { border-radius: 1px; color: var(--nw-ink-2); }
 .nw-lane [data-part="actions"] button:hover { color: var(--vf); background: var(--nw-hover); box-shadow: var(--wd-edge); }
 .nw-lane [data-part="actions"] button[aria-expanded="true"] { color: var(--vf); box-shadow: var(--wd-edge), inset 0 -2px 0 -1px var(--vf); }
@@ -158,7 +159,7 @@ input[type="checkbox"] { accent-color: var(--vf-b); }
 .nw-alert[data-acked="true"], .nw-alarm[data-acked="true"] { opacity: .55; }
 
 /* add rail */
-.nw-add > [data-part="add"] { color: var(--nw-ink-2); background: var(--wd-night) !important; font: 400 13px var(--wd-dot); text-transform: uppercase; letter-spacing: .12em; }
+.nw-add > [data-part="add"] { color: var(--nw-ink-2); background: var(--wd-wires), var(--wd-night) !important; font: 400 13px var(--wd-dot); text-transform: uppercase; letter-spacing: .12em; }
 .nw-add > [data-part="add"]:hover { color: var(--vf); text-shadow: var(--vf-glow); }
 
 /* the deck: a display window behind the glass, flat keys */
@@ -214,12 +215,12 @@ input[type="checkbox"] { accent-color: var(--vf-b); }
 .nw-timeline [data-part="activity"] [data-part="grid"] line { stroke: rgb(255 255 255 / .07); stroke-dasharray: 1 3; }
 .nw-timeline [data-part="activity"] [data-part="fill-top"] { stop-opacity: .22; }
 .nw-timeline [data-part="activity"] [data-part="line"] { stroke: var(--vf); stroke-width: 1.4; filter: drop-shadow(0 0 2px var(--vf-b)) drop-shadow(0 0 6px var(--vf-f)); }
-.nw-timeline :is([data-part="activity"], [data-part="sleep-bands"]) [data-part="sleep"] { background: repeating-linear-gradient(-45deg, rgb(92 106 168 / .14) 0 2px, transparent 2px 7px); border-radius: 0;
-  font: 400 11px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: #6f7396; }
+.nw-timeline :is([data-part="activity"], [data-part="sleep-bands"]) [data-part="sleep"] { background: repeating-linear-gradient(-45deg, rgb(127 139 146 / .1) 0 2px, transparent 2px 7px); border-radius: 0;
+  font: 400 11px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: #56616a; }
 .nw-timeline [data-part="activity"] :is([data-part="peak"], [data-part="cursor-label"]) { border-radius: 0; background: transparent; box-shadow: none; font-family: var(--wd-dot); color: var(--vf); text-shadow: var(--vf-glow); }
 .nw-timeline [data-part="activity"] [data-part="peak"]::after { border-radius: 0; box-shadow: 0 0 6px var(--vf-b); }
 .nw-timeline [data-part="activity"] [data-part="cursor"] { stroke: var(--vf); stroke-linecap: square; filter: drop-shadow(0 0 3px var(--vf-b)); }
-:is(.nw-timeline, .nw-log) [data-part="empty"] { font: 400 12px var(--wd-dot); letter-spacing: .12em; text-transform: uppercase; color: #6f7396; }
+:is(.nw-timeline, .nw-log) [data-part="empty"] { font: 400 12px var(--wd-dot); letter-spacing: .12em; text-transform: uppercase; color: #56616a; }
 
 .nw-app .nw-add > [data-part="add"]:hover { background: var(--wd-night) !important; filter: brightness(1.15); }
 .nw-app[data-layout="column"] .nw-strip::after { width: 3px; height: auto; left: calc(50% - 1.5px); background: repeating-linear-gradient(180deg, var(--ghost) 0 3px, transparent 3px 6px); }
