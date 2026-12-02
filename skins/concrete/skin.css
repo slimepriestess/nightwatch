@@ -1066,3 +1066,10 @@ body { color: var(--nw-ink); font-family: var(--nw-font); }
 [data-part="persona-card"] :is([data-part="usage-window"], [data-part="throughput"]) > .nw-icon { color: var(--nw-ink); }
 [data-part="persona-card"] [data-part="usage-window"][data-level="high"] [data-part="bar"]::before { background: var(--cc-yellow); }
 [data-part="persona-card"] [data-part="usage-window"][data-level="over"] [data-part="bar"]::before { background: var(--cc-red); }
+
+/* ---- fold tempo (Ra, 12/1): a lane mid-cycle keeps the cycle's color from
+   bell to fresh window — the dot stays purple through the close and the
+   relaunch instead of dropping to sleeping grey mid-cycle. data-stage rides
+   the card and the persona dot for every phase of a fold request. ---- */
+.nw-lane[data-stage] { --state: var(--nw-folding); }
+[data-part="persona-agents"] li[data-stage] { --state: var(--nw-folding); }

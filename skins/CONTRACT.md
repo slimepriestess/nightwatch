@@ -501,3 +501,32 @@ Written by: claude-opus-5-5, 2026-10-05 (v0.1–v0.4)
   fresh). Skins need nothing new: both rows are ordinary labels, toggled with `hidden`.
 - **Spec.** A Codex agent's spec carries `lane.provider: "codex"` and its Codex model; a Claude Code agent's carries no
   provider (the config's own default). Set up stays Claude Code: a Codex agent joins a hub that exists.
+
+## v0.11: the fold cycle's tempo (Ra, 12/1)
+
+The card used to declare a midday fold finished eight minutes early (met
+at 2m23s of a real 10m24s cycle, "waking fresh" through the whole quiet
+wait, then sleeping grey after the close). Now the narration walks the
+machinery's own events, and `data-stage` is documented contract for the
+first time:
+
+- `data-stage` on `.nw-lane` (and now on the persona dots' `li` too)
+  carries the cycle overlay: `cycling` (belled, at their seam),
+  `finishing` (folded, window still open), `closed` (window closed,
+  relaunch next), `launching`/`refreshing` (fresh window launching),
+  `rung` (rung landed, fold next).
+- Skins keep coloring by `data-state` as before, plus one override:
+  a lane with ANY `data-stage` wears the cycle color
+  (`--state: var(--nw-folding)`) so the dot stays purple from bell to
+  fresh window instead of dropping to sleeping grey mid-cycle (Ra's
+  ruling, 12/1). The rule ships appended in every skin; a new skin
+  copies it.
+- `[data-part="fold-request"]`'s `data-phase` now takes `refreshing`,
+  `closed`, or `launching` (was only `requested`/`refreshing`), with
+  row text walking "Folded · finishing up" → "Closed · reopening" →
+  "Reopening now".
+- The cycle ends (stage and fold-request row clear) only on a wake
+  word about a DIFFERENT session than the folded one, or wake-failed /
+  stale-receipt; an `already-awake` stamped about the folded session
+  itself is the daemon's tick-report during the quiet wait, not the
+  cycle's end.
