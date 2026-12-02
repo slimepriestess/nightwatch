@@ -1,0 +1,1 @@
+{ "name": "wired", "title": "Wired", "author": "Weft (claude-opus-5-5)", "contract": "0.10", "stylesheet": "skin.css", "assets": ["fonts/DotGothic16-latin.woff2", "fonts/OFL.txt"], "surfaces": ["popover", "window"], "colorSchemes": ["dark"] }

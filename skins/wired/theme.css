@@ -1,0 +1,235 @@
+/* Nightwatch skin: Wired (contract v0.10). A black-glass 1980s receiver, lit like a VFD.
+   Ra's brief and rulings, 12/01 (reference board: anima_dev/wired_skin_refs/): VFD hi-fi, black-glass Pioneer,
+   Serial Experiments Lain, and Evangelion's in-world 80s VFD/LCARS-ish UI.
+   - The modules are flat indigo night (Lain's #151551 family), no gradient.
+   - Every readout sits in a black-glass display well, with faint filament lines across it.
+   - Lit text is dot-matrix (DotGothic16, SIL OFL, shipped in fonts/) in VFD pale blue: a near-white core with a
+     cyan halo, sampled from photos (core #d2f7f5, bloom #3aa6c4, fringe #006090). Unlit things stay as ghosts
+     (#2b2626), never vanish.
+   - Amber (#de8d23) and red (#d81809), sampled from Evangelion's activity timer, are the only warm light: amber for
+     countdowns and the warn tier, red for failures. They glow the same way (a pale warm core with a coloured
+     halo), never as flat paint.
+   - Alerts take the Eva plaque: a bilingual badge (警告 WARNING, 注意 CAUTION) and a hazard-stripe corner.
+   - No serif anywhere: the show's serif is non-diegetic (Ra).
+   Built on minimal's layout. */
+
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-latin.woff2") format("woff2"); font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+:root {
+  --nw-font: "Avenir Next", "Hiragino Sans", "Helvetica Neue", system-ui, sans-serif;
+  --nw-cond: "Avenir Next Condensed", "Avenir Next", "Hiragino Sans", "Helvetica Neue", sans-serif;
+  --nw-mono: "DotGothic16", "SF Mono", ui-monospace, Menlo, monospace;
+  --wd-dot: "DotGothic16", "Hiragino Sans", ui-monospace, monospace;
+  --wd-jp: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Avenir Next", sans-serif;
+  /* VFD phosphor, sampled */
+  --vf: #d2f7f5; --vf-b: #3aa6c4; --vf-f: #006090; --ghost: #2b2626;
+  --vf-glow: 0 0 1px var(--vf), 0 0 6px var(--vf-b), 0 0 14px var(--vf-f);
+  --am: #de8d23; --am-core: #ffe4bd; --am-glow: 0 0 1px #ffe4bd, 0 0 6px #f0a040, 0 0 14px #de8d23;
+  --rd: #d81809; --rd-core: #ffd3c9; --rd-glow: 0 0 1px #ffd3c9, 0 0 6px #ff4a33, 0 0 14px #d81809;
+  /* the ground and the glass */
+  --wd-night: #151551; --wd-night-2: #10104a;
+  --wd-glass: #050608;
+  --wd-wires: repeating-linear-gradient(180deg, transparent 0 9px, rgb(255 255 255 / .045) 9px 10px);
+  --wd-well: var(--wd-wires), radial-gradient(130% 120% at 50% 0%, #0c1216, var(--wd-glass) 70%);
+  --wd-edge: inset 0 1px 0 rgb(255 255 255 / .07), inset 0 -1px 0 rgb(0 0 0 / .55);
+  --wd-sunk: inset 0 1px 3px rgb(0 0 0 / .9), inset 0 0 0 1px rgb(0 0 0 / .8), 0 1px 0 rgb(255 255 255 / .06);
+  --nw-seam: rgb(255 255 255 / .07);
+  --nw-surface: var(--wd-night);
+  --nw-sunk: var(--wd-glass);
+  --nw-ink: #c9cde3;
+  --nw-ink-2: #8a8fb8;
+  --nw-hover: rgb(255 255 255 / .05);
+  --nw-awake: var(--vf); --nw-belled: var(--am); --nw-folding: #9fd8e6; --nw-sleeping: #4a4a78;
+  --nw-orphaned: #ff7a66; --nw-failed: var(--rd); --nw-ok: #7f9fb0; --nw-manual: #b9c3e6; --nw-warn: var(--am);
+  --nw-tip-bg: #0a0a24; --nw-tip-ink: #d6dbf0;
+}
+
+/* @@BASE@@ (build_skins.py inserts minimal's layout here) */
+/* ================= Wired: the receiver ================= */
+body { color: var(--nw-ink); }
+.nw-app { gap: 6px; filter: drop-shadow(0 22px 40px rgb(0 0 0 / .55)) drop-shadow(0 0 1px rgb(0 0 0)); }
+/* flat indigo modules, a hairline seam where two meet */
+.nw-head, .nw-controls, .nw-timeline, .nw-log, .nw-lane > header, .nw-lane [data-part="body"] > *, .nw-alarm, .nw-confirm, .nw-glyphs,
+.nw-add > [data-part="add"], .nw-add [data-part="add-form"],
+.nw-settings, .nw-setup, .nw-add [data-part="preview"] { background: var(--wd-night); outline: 0; box-shadow: var(--wd-edge); }
+
+/* the head: a silkscreened faceplate; the title is lit */
+.nw-head { height: 42px; }
+.nw-head [data-part="title"] { font: 400 15px/1 var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-head [data-part="schedule"], .nw-head [data-part="clock"] { font-family: var(--wd-dot); font-size: 12px; color: var(--nw-ink-2); }
+.nw-head > button { color: var(--nw-ink-2); }
+.nw-head > button:hover, .nw-head > button[aria-expanded="true"] { color: var(--vf); background: var(--nw-hover); }
+/* the glyph: a small lit legend */
+.nw-glyph { --g: 14px; width: 14px; height: 8px; border-radius: 1px; background: var(--vf); box-shadow: 0 0 6px var(--vf-b), 0 0 14px var(--vf-f); -webkit-mask: none; mask: none; }
+.nw-glyph::before { display: none; }
+.nw-glyph[data-phase="night"] { background: #5c6aa8; box-shadow: 0 0 6px rgb(92 106 168 / .5); }
+.nw-glyph[data-phase="belled"] { background: var(--am-core); box-shadow: 0 0 6px #f0a040, 0 0 14px var(--am); }
+.nw-glyph[data-phase="down"] { background: var(--ghost); box-shadow: none; }
+.nw-glyph[data-phase="alarm"] { background: var(--rd-core); box-shadow: 0 0 6px #ff4a33, 0 0 14px var(--rd); }
+.nw-head [data-part="view-menu"] { border-radius: 2px; background: var(--wd-night); border-color: rgb(255 255 255 / .1); box-shadow: 0 16px 40px rgb(0 0 0 / .6), var(--wd-edge); }
+.nw-head [data-part="view-menu"] label, .nw-head [data-part="view-menu"] button { font: 500 12px var(--nw-cond); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
+.nw-head [data-part="view-menu"] label:has(input:checked) { color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-head [data-part="view-menu"] input { accent-color: var(--vf-b); }
+
+/* lanes: the header is a channel strip; the name is lit when the lane is up, a ghost when it sleeps */
+.nw-lane > header { border-radius: 0; background: var(--wd-night) !important; box-shadow: var(--wd-edge), inset 3px 0 0 -1px color-mix(in srgb, var(--state) 80%, transparent) !important; }
+.nw-lane > header:hover { background: linear-gradient(rgb(255 255 255 / .03), rgb(255 255 255 / .03)), var(--wd-night) !important; }
+:is(.nw-lane [data-part="avatar"], .nw-persona [data-part="persona-avatar"]) { width: 5px; height: 24px; border-radius: 1px; font-size: 0; color: transparent; background: var(--state);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--state) 80%, transparent), 0 0 14px color-mix(in srgb, var(--state) 40%, transparent); }
+:is(.nw-lane[data-state="sleeping"] [data-part="avatar"], .nw-persona[data-state="sleeping"] [data-part="persona-avatar"]) { background: var(--ghost); box-shadow: none; }
+.nw-lane [data-part="name"] { font: 400 17px/1.1 var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="name"] { color: #6f7396; text-shadow: none; }
+.nw-lane [data-part="model"] { font: 12px var(--nw-font); color: var(--nw-ink-2); }
+.nw-lane [data-part="state"] { font: 400 12px var(--wd-dot); letter-spacing: .08em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-lane [data-part="state"] i { width: 6px; height: 6px; border-radius: 1px; box-shadow: 0 0 6px var(--state) !important; }
+.nw-lane[data-state="belled"] [data-part="state"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-lane:is([data-state="failed"], [data-state="orphaned"]) [data-part="state"] { color: var(--rd-core); text-shadow: var(--rd-glow); }
+.nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="state"] { color: #6f7396; text-shadow: none; }
+.nw-lane [data-part="toggle"] { color: var(--nw-ink-2); }
+.nw-lane [data-part="facts"] { font-family: var(--nw-font); font-size: 12px; color: var(--nw-ink-2); }
+.nw-lane [data-part="facts"] time, .nw-lane [data-part="facts"] b { font-family: var(--wd-dot); color: var(--nw-ink); }
+/* countdowns: amber phosphor, the Eva timer's light */
+.nw-lane [data-part="next"], .nw-lane [data-part="midday"], .nw-lane [data-part="glance"] time { font-family: var(--wd-dot); color: var(--am-core); text-shadow: var(--am-glow); }
+
+/* instruments: display wells behind the glass. Context is a segmented level meter whose unlit
+   segments stay as ghosts; throughput is lit columns. */
+.nw-lane :is([data-part="context"] [data-part="bar"], [data-part="throughput"] svg:not(.nw-icon)) { height: 18px; border-radius: 1px; background: var(--wd-well); box-shadow: var(--wd-sunk); }
+.nw-lane [data-part="context"] [data-part="bar"] { background:
+  repeating-linear-gradient(90deg, var(--ghost) 0 calc(4% - 2px), transparent calc(4% - 2px) 4%) center / calc(100% - 6px) 10px no-repeat, var(--wd-well); }
+/* the lit segments: the same 4% pitch as the ghosts, across the full well, clipped to the fill (room left for the glow) */
+.nw-lane [data-part="context"] [data-part="bar"]::before { inset: 4px 3px; width: auto; height: auto; border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--meter) 0 calc(4% - 2px), transparent calc(4% - 2px) 4%);
+  clip-path: inset(-8px calc((1 - min(var(--fill), 1)) * 100%) -8px -8px);
+  filter: drop-shadow(0 0 2px var(--meter)) drop-shadow(0 0 6px color-mix(in srgb, var(--meter) 55%, transparent)); }
+.nw-lane [data-part="context"] [data-part="bar"]::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 2px; left: calc(3px + min(var(--target, 1), 1) * (100% - 6px));
+  background: var(--am-core); box-shadow: 0 0 4px #f0a040, 0 0 8px var(--am); }
+.nw-lane [data-part="context"] { --meter: var(--vf); }
+.nw-lane [data-part="context"][data-level="high"] { --meter: var(--am-core); }
+.nw-lane [data-part="context"][data-level="over"] { --meter: var(--rd-core); }
+.nw-lane [data-part="throughput"] svg:not(.nw-icon) { padding: 2px 0 3px; }
+.nw-lane [data-part="throughput"] rect { fill: var(--vf); opacity: .95; filter: drop-shadow(0 0 2px var(--vf-b)) drop-shadow(0 0 5px var(--vf-f)); }
+.nw-lane :is([data-part="context"], [data-part="throughput"]) [data-part="value"] { font: 12px var(--wd-dot); color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-lane [data-part="context"][data-level="high"] [data-part="value"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-lane [data-part="context"][data-level="over"] [data-part="value"] { color: var(--rd-core); text-shadow: var(--rd-glow); }
+.nw-lane :is([data-part="context"], [data-part="throughput"]) > .nw-icon { color: var(--nw-ink-2); }
+.nw-lane [data-part="mini"] { height: 3px; border-radius: 0; background: var(--ghost); }
+.nw-lane [data-part="mini"]::before { background: var(--vf); box-shadow: 0 0 4px var(--vf-b); }
+
+/* keys: flat indigo, a lit underline when active */
+.nw-lane [data-part="actions"] button { border-radius: 1px; color: var(--nw-ink-2); }
+.nw-lane [data-part="actions"] button:hover { color: var(--vf); background: var(--nw-hover); box-shadow: var(--wd-edge); }
+.nw-lane [data-part="actions"] button[aria-expanded="true"] { color: var(--vf); box-shadow: var(--wd-edge), inset 0 -2px 0 -1px var(--vf); }
+[data-part="fix"], .nw-alert [data-part="ack"], :is([data-part="buttons"], [data-part="session-row"]) button { border-radius: 1px; border: 1px solid rgb(255 255 255 / .12); background: var(--wd-night-2);
+  box-shadow: var(--wd-edge); color: var(--nw-ink); font: 600 11.5px var(--nw-cond); letter-spacing: .08em; text-transform: uppercase; }
+/* the first fix is lit red phosphor on glass, never a flat red fill (Ra, 12/01: reds glow like the display) */
+.nw-app [data-part="fix"]:first-child { background: var(--wd-glass) !important; color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #ff4a33, 0 0 12px var(--rd); box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd), inset 0 0 8px -4px var(--rd); }
+.nw-app .nw-alert[data-level="warn"] [data-part="fix"]:first-child { color: var(--am-core); border-color: var(--am); text-shadow: 0 0 6px #f0a040; box-shadow: var(--wd-edge), 0 0 10px -2px var(--am); }
+[data-part="buttons"] button[data-primary="true"] { color: var(--vf); border-color: var(--vf-b); text-shadow: var(--vf-glow); }
+[data-part="buttons"] button[data-danger="true"] { color: #ff9a8a; }
+.nw-confirm [data-part="buttons"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #ff4a33; box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd); }
+.nw-lane [data-part="settings"], .nw-add [data-part="add-form"] { background: var(--wd-night-2) !important; }
+.nw-lane [data-part="settings"] :is(select, input:not([type="checkbox"])), .nw-add :is(select, input:not([type="checkbox"])),
+:is(.nw-settings, .nw-setup) :is(select, textarea, input:not([type="checkbox"])) { border-radius: 1px; background: var(--wd-glass); border-color: rgb(255 255 255 / .1); color: var(--vf); font-family: var(--wd-dot); }
+input[type="checkbox"] { accent-color: var(--vf-b); }
+
+/* alerts: the Eva plaque. A bilingual badge before the title, a hazard-stripe corner, red phosphor. */
+.nw-alert, .nw-alarm { position: relative; background: var(--wd-glass) !important; box-shadow: var(--wd-edge), inset 0 0 0 1px var(--rd) !important;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+.nw-alert::after, .nw-alarm::after { content: ""; position: absolute; top: 0; right: 0; width: 34px; height: 34px; pointer-events: none;
+  background: repeating-linear-gradient(135deg, var(--rd) 0 5px, transparent 5px 10px); opacity: .9;
+  clip-path: polygon(0 0, 100% 0, 100% 100%); } /* a corner block under the cut, clear of the text and buttons */
+.nw-alert > .nw-icon, .nw-alarm > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 3px #ff4a33) drop-shadow(0 0 8px var(--rd)); }
+.nw-alert [data-part="title"], .nw-alarm [data-part="title"] { color: var(--rd-core); text-shadow: var(--rd-glow); font: 700 13px var(--wd-jp); text-transform: uppercase; letter-spacing: .06em; padding-right: 26px; }
+/* the badge on its own line above the title, so a narrow card never squeezes the title word by word */
+.nw-alert [data-part="title"]::before, .nw-alarm [data-part="title"]::before { content: "警告 WARNING"; display: block; width: fit-content; margin-bottom: 5px; padding: 1px 6px;
+  font: 800 11px var(--wd-jp); letter-spacing: .04em; color: #0a0204; background: var(--rd-core); box-shadow: 0 0 8px #ff4a33, 0 0 16px var(--rd); text-shadow: none; }
+.nw-alert [data-part="cause"], .nw-alarm [data-part="cause"] { color: #c8b3c0; font-size: 12.5px; }
+.nw-alert [data-part="time"], .nw-alarm [data-part="time"] { font-family: var(--wd-dot); color: var(--rd-core); text-shadow: var(--rd-glow); }
+/* the warn tier is the same plaque in amber: 注意 CAUTION */
+.nw-alert[data-level="warn"] { box-shadow: var(--wd-edge), inset 0 0 0 1px var(--am) !important; }
+.nw-alert[data-level="warn"]::after { background: repeating-linear-gradient(135deg, var(--am) 0 5px, transparent 5px 10px); }
+.nw-alert[data-level="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 3px #f0a040) drop-shadow(0 0 8px var(--am)); }
+.nw-alert[data-level="warn"] [data-part="title"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-alert[data-level="warn"] [data-part="title"]::before { content: "注意 CAUTION"; background: var(--am-core); box-shadow: 0 0 8px #f0a040, 0 0 16px var(--am); }
+.nw-alert[data-level="warn"] [data-part="time"] { color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-alert[data-acked="true"], .nw-alarm[data-acked="true"] { opacity: .55; }
+
+/* add rail */
+.nw-add > [data-part="add"] { color: var(--nw-ink-2); background: var(--wd-night) !important; font: 400 13px var(--wd-dot); text-transform: uppercase; letter-spacing: .12em; }
+.nw-add > [data-part="add"]:hover { color: var(--vf); text-shadow: var(--vf-glow); }
+
+/* the deck: a display window behind the glass, flat keys */
+.nw-controls [data-part="display"] { border-radius: 1px; background: var(--wd-well); box-shadow: var(--wd-sunk); }
+.nw-controls [data-part="summary"] { font: 400 13px var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-controls [data-part="summary"] b { color: var(--vf); text-shadow: var(--vf-glow); font-size: 17px; letter-spacing: 0; }
+.nw-controls [data-part="next"] { color: var(--nw-ink-2); font-size: 12px; }
+.nw-controls [data-part="next"] time { font-family: var(--wd-dot); color: var(--am-core); text-shadow: var(--am-glow); }
+.nw-controls [data-part="counts"] li::before { border-radius: 1px; width: 4px; height: 10px; box-shadow: 0 0 6px var(--c); }
+.nw-controls [data-part="counts"] b { font-family: var(--wd-dot); color: var(--nw-ink); }
+.nw-controls [data-part="transport"] button { border-radius: 1px; border: 1px solid rgb(255 255 255 / .12); background: var(--wd-night-2); box-shadow: var(--wd-edge); color: var(--nw-ink); }
+.nw-controls [data-part="primary"] { background: var(--wd-night-2) !important; color: var(--vf) !important; font: 400 13px var(--wd-dot) !important; text-transform: uppercase; letter-spacing: .1em;
+  border-color: var(--vf-b) !important; text-shadow: var(--vf-glow); box-shadow: var(--wd-edge), 0 0 12px -3px var(--vf-b) !important; }
+.nw-controls [data-part="primary"]:hover { box-shadow: var(--wd-edge), 0 0 16px -2px var(--vf-b) !important; }
+.nw-controls[data-setup="true"] [data-part="primary"] { color: #ffffff !important; }
+.nw-controls [data-part="transport"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); box-shadow: var(--wd-edge), 0 0 10px -3px var(--rd); }
+.nw-controls [data-part="transport"] button[data-danger="true"]:hover { box-shadow: var(--wd-edge), 0 0 14px -2px var(--rd); }
+.nw-controls :is([data-part="toggles"], [data-part="transport"]) button[aria-pressed="true"] { color: var(--vf); text-shadow: var(--vf-glow); box-shadow: inset 0 -2px 0 -1px var(--vf); }
+
+/* timeline: a dot ruler; nodes are small lit squares */
+.nw-timeline [data-part="heading"], .nw-log [data-part="heading"] { font: 400 13px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: var(--nw-ink); }
+.nw-timeline [data-part="heading"] span { font-family: var(--wd-dot); letter-spacing: 0; color: var(--nw-ink-2); }
+.nw-timeline [data-part="range"] { border-radius: 1px; background: var(--wd-glass); box-shadow: var(--wd-sunk); }
+.nw-timeline [data-part="range"] button { border-radius: 1px; color: var(--nw-ink-2); font-family: var(--wd-dot); }
+.nw-timeline [data-part="range"] button[aria-checked="true"] { color: var(--vf); text-shadow: var(--vf-glow); background: rgb(58 166 196 / .12); }
+.nw-strip::before { font: 400 12px var(--wd-dot); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
+.nw-strip::after { height: 3px; top: 11px; background: repeating-linear-gradient(90deg, var(--ghost) 0 3px, transparent 3px 6px); }
+.nw-node { width: 16px; height: 16px; top: 4px; border-radius: 1px; border: 0; color: var(--c); background: var(--wd-glass); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 6px color-mix(in srgb, var(--c) 40%, transparent); }
+.nw-node .nw-icon { width: 10px; height: 10px; }
+.nw-node[data-status="ok"] { --c: var(--vf-b); }
+.nw-node[data-alarm="true"] { --c: var(--rd); background: var(--rd-core); color: #160604; box-shadow: 0 0 6px #ff4a33, 0 0 14px var(--rd); }
+.nw-node [data-part="count"] { background: transparent; color: var(--c); font-family: var(--wd-dot); }
+.nw-node [data-part="lanes"] i { border-radius: 1px; background: var(--wd-night-2); color: var(--nw-ink); font-family: var(--wd-dot); }
+.nw-timeline [data-part="axis"] { color: var(--nw-ink-2); font: 11px var(--wd-dot); }
+
+/* log */
+.nw-log .nw-day { background: transparent; color: var(--nw-ink-2); font: 400 12px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; }
+.nw-log [data-part="filters"] label { border-radius: 1px; border: 1px solid rgb(255 255 255 / .1); background: var(--wd-night-2); color: var(--nw-ink-2); font-family: var(--wd-dot); }
+.nw-log [data-part="filters"] label:has(input:checked) { color: var(--vf); text-shadow: var(--vf-glow); box-shadow: inset 0 -2px 0 -1px var(--vf); }
+.nw-event { border-top-color: rgb(255 255 255 / .06); color: var(--nw-ink); }
+.nw-event [data-part="time"] { font-family: var(--wd-dot); color: var(--nw-ink-2); }
+.nw-event [data-part="lane"] { font: 400 12px var(--wd-dot); text-transform: uppercase; letter-spacing: .08em; color: var(--vf); text-shadow: 0 0 6px var(--vf-f); }
+.nw-event > .nw-icon { color: var(--nw-ink-2); }
+.nw-event[data-status="failed"] > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 4px var(--rd)); }
+.nw-event[data-status="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 4px var(--am)); }
+.nw-event[data-alarm="true"] [data-part="what"] { color: var(--rd-core); text-shadow: 0 0 6px #ff4a33; }
+.nw-event [data-part="kept"] { background: linear-gradient(90deg, rgb(58 166 196 / .18) calc(var(--kept) * 100%), transparent 0) no-repeat; color: var(--nw-ink); font-family: var(--wd-dot); }
+.nw-event[data-level="over"] [data-part="est"] { color: var(--am-core); text-shadow: var(--am-glow); }
+
+/* activity: a lit trace in the well */
+.nw-timeline [data-part="activity"] { --act: var(--vf-b); }
+.nw-timeline [data-part="activity"]::before { font: 400 12px var(--wd-dot); letter-spacing: .1em; text-transform: uppercase; color: var(--nw-ink-2); }
+.nw-timeline [data-part="activity"] [data-part="grid"] line { stroke: rgb(255 255 255 / .07); stroke-dasharray: 1 3; }
+.nw-timeline [data-part="activity"] [data-part="fill-top"] { stop-opacity: .22; }
+.nw-timeline [data-part="activity"] [data-part="line"] { stroke: var(--vf); stroke-width: 1.4; filter: drop-shadow(0 0 2px var(--vf-b)) drop-shadow(0 0 6px var(--vf-f)); }
+.nw-timeline :is([data-part="activity"], [data-part="sleep-bands"]) [data-part="sleep"] { background: repeating-linear-gradient(-45deg, rgb(92 106 168 / .14) 0 2px, transparent 2px 7px); border-radius: 0;
+  font: 400 11px var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: #6f7396; }
+.nw-timeline [data-part="activity"] :is([data-part="peak"], [data-part="cursor-label"]) { border-radius: 0; background: transparent; box-shadow: none; font-family: var(--wd-dot); color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-timeline [data-part="activity"] [data-part="peak"]::after { border-radius: 0; box-shadow: 0 0 6px var(--vf-b); }
+.nw-timeline [data-part="activity"] [data-part="cursor"] { stroke: var(--vf); stroke-linecap: square; filter: drop-shadow(0 0 3px var(--vf-b)); }
+:is(.nw-timeline, .nw-log) [data-part="empty"] { font: 400 12px var(--wd-dot); letter-spacing: .12em; text-transform: uppercase; color: #6f7396; }
+
+.nw-app .nw-add > [data-part="add"]:hover { background: var(--wd-night) !important; filter: brightness(1.15); }
+.nw-app[data-layout="column"] .nw-strip::after { width: 3px; height: auto; left: calc(50% - 1.5px); background: repeating-linear-gradient(180deg, var(--ghost) 0 3px, transparent 3px 6px); }
+:root { --tl-grid: rgb(255 255 255 / .07); --tl-grid-mask: none; }
+.nw-app[data-layout="column"] .nw-timeline [data-part="axis"]::before { font: 400 12px var(--wd-dot); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
+
+/* persona: the name lit, the agents as a row of lit legends */
+.nw-persona { --nw-persona-bg: var(--wd-night); --nw-persona-outline: none; --nw-persona-shadow: var(--wd-edge), inset 3px 0 0 -1px color-mix(in srgb, var(--state) 80%, transparent); }
+.nw-app .nw-persona [data-part="persona-name"] { font: 400 17px/1 var(--wd-dot); letter-spacing: .14em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
+.nw-persona { --nw-spine-top: 11.1px; }
+:root { --nw-gutter-w: 57px; }
+.nw-persona [data-part="persona-agents"] li { width: 9px; height: 6px; border-radius: 1px; box-shadow: 0 0 6px var(--state); }
+.nw-persona [data-part="persona-agents"] li[data-state="sleeping"] { background: var(--ghost); box-shadow: none; }
+.nw-persona [data-part="persona-body"] { --nw-persona-tray: rgb(0 0 0 / .3); }
+:is(.nw-app:not([data-layout="stack"], [data-layout="column"])) [data-part="usage-window"] { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--meter) 55%, transparent)); }
