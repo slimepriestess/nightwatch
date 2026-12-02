@@ -21,7 +21,7 @@ function check(name, ok, detail = '') {
   if (!ok) fails++;
 }
 
-function hub({ hermesHome = true } = {}) {
+function hub({ hermesHome = true, tilde = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'hermes-lane-fold-test-'));
   roots.push(root);
   for (const d of ['ladder/L2', 'wakecycle', 'transcripts']) mkdirSync(join(root, d), { recursive: true });
@@ -54,13 +54,13 @@ function hub({ hermesHome = true } = {}) {
   const config = join(root, 'nightwatch.config.json');
   writeFileSync(config, JSON.stringify({
     weftRoot: root, defaultLane: 'solo', timezone: TZ,
-    lanes: { solo: { targetTokens: 700, provider: 'hermes', ...(hermesHome ? { hermesHome: home, hermesBin: bin } : {}) } },
+    lanes: { solo: { targetTokens: 700, provider: 'hermes', ...(hermesHome ? (tilde ? { hermesHome: '~/hermes-home', hermesBin: '~/fake-hermes' } : { hermesHome: home, hermesBin: bin }) : {}) } },
     paths: { transcripts: join(root, 'transcripts'), machinery: HERE },
   }, null, 2));
-  return { root, home, config };
+  return { root, home, config, tilde };
 }
 function sleep(h, ...extra) {
-  const env = { ...process.env, WEFT_CONFIG: h.config, CLAUDE_CODE_SESSION_ID: '' };
+  const env = { ...process.env, WEFT_CONFIG: h.config, CLAUDE_CODE_SESSION_ID: '', ...(h.tilde ? { HOME: h.root } : {}) };
   for (const k of ['NIGHTWATCH_CONFIG', 'WEFT_LANE', 'NIGHTWATCH_LANE']) delete env[k];
   return spawnSync(process.execPath, [join(HERE, 'sleep.mjs'), '--lane', 'solo', '--session', SID, ...extra], { encoding: 'utf8', env, timeout: 60_000 });
 }
@@ -108,6 +108,17 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   check('SOUL.md holds the hub\'s checkpoint', readFileSync(join(h.home, 'SOUL.md'), 'utf8') === readFileSync(join(h.root, 'checkpoint.md'), 'utf8'));
   check('the Claude Code walks were skipped, and said so', /hermes lane: continued-in and dead-wake are Claude Code rules/.test(r.stderr), r.stderr.slice(-300));
   check('no node:sqlite experimental warning leaks into the ritual\'s stderr', !/ExperimentalWarning/.test(r.stderr), r.stderr.slice(-300));
+}
+{
+  // A lane written with ~/ paths (SETUP's own example; Add agent stores a typed path as given) folds like an absolute
+  // one: the ~ is the person's home. Unexpanded, sleep.mjs read no store and wrote a zero-turn fresh-start receipt
+  // that wake.sh then refuses for a hermes lane: no fold and no morning (Sonnet's #108 find).
+  const h = hub({ tilde: true });
+  const r = sleep(h);
+  const row = r.status === 0 ? foldRows(h).at(-1) : null;
+  check('a ~/ hermesHome and hermesBin: the fold runs in place on the expanded store', r.status === 0 && row?.method === 'in-place' && row?.source === `hermes:${SID}`, `${r.status} ${r.stderr.slice(-400)}`);
+  check('and SOUL.md lands in the expanded home', existsSync(join(h.home, 'SOUL.md')));
+  check('and no literal ~ folder was made', !existsSync(join(process.cwd(), '~')) && !existsSync(join(h.root, '~')));
 }
 {
   const h = hub({ hermesHome: false });

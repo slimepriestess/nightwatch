@@ -793,6 +793,7 @@ check("midday: a stale request from an ended session doesn't silence the next on
     ['pending', NEW, now - 90 * 60_000, 0], // folded and woken, no turn yet: the prompt isn't rebuilt yet
     ['twice', NEW, now - 90 * 60_000, 1], // folded again below, the same session
     ['raced', NEW, now - 10 * 60_000, 1], // the head was rewritten after this wake's first turn (60 min ago): not this wake's
+    ['tilde', NEW, now - 90 * 60_000, 1], // a good wake whose hermesHome is written ~/home-tilde (Sonnet's #108 find)
   ];
   const folds = [];
   const sid = (lane) => `local-${lane}`; // real ids are unique per session (local-<64 hex>)
@@ -821,7 +822,7 @@ check("midday: a stale request from an ended session doesn't silence the next on
     setPrompt(h, lane, soul);
     if (turns) addTurn(h, lane, now - 60 * 60_000);
     homes[lane] = h;
-    lanes[lane] = { provider: 'hermes', hermesHome: h, hermesBin: '/usr/bin/false', targetTokens: 250000 };
+    lanes[lane] = { provider: 'hermes', hermesHome: lane === 'tilde' ? `~/home-${lane}` : h, hermesBin: '/usr/bin/false', targetTokens: 250000 };
     folds.push({ at: iso(foldAt), reason: 'sleep', method: 'in-place', provider: 'hermes', source: `hermes:${sid(lane)}`, keptEntries: 1, est_tokens: 100, tail: sid(lane) });
     const hf = join(hdirs.wakecycle, `last-head.${lane}`);
     writeFileSync(hf, NEW);
@@ -832,11 +833,12 @@ check("midday: a stale request from an ended session doesn't silence the next on
   writeFileSync(hcfg, JSON.stringify({ weftRoot: hroot, persona: { name: 'Lark' }, lanes, notify: { macos: false, command: hrec }, paths: { transcripts: hdirs.projects, sessions: hdirs.sessions } }));
   const hev = join(hroot, 'events.jsonl');
   const hsent = join(hroot, 'sent.jsonl');
-  tick(hcfg);
+  const htick = () => execFileSync(process.execPath, [join(HERE, 'watch.mjs'), '--once'], { env: { ...process.env, WEFT_CONFIG: hcfg, HOME: hroot }, stdio: 'ignore', timeout: 60_000 });
+  htick();
   const heads = () => lines(hev).filter((e) => e.kind === 'head-not-in-prompt');
   check('hermes witness: a stale prompt and an unsaved head each raise head-not-in-prompt, red, with its reason',
     heads().map((e) => [e.lane, e.reason, e.alarm, e.provider]).sort(), [['missing', 'missing', true, 'hermes'], ['nohead', 'unwitnessed', true, 'hermes'], ['raced', 'unwitnessed', true, 'hermes']]);
-  check('hermes witness: a good wake and a wake with no turn yet raise nothing', ['good', 'pending', 'twice'].filter((l) => heads().some((e) => e.lane === l)), []);
+  check('hermes witness: a good wake and a wake with no turn yet raise nothing', ['good', 'pending', 'twice', 'tilde'].filter((l) => heads().some((e) => e.lane === l)), []);
   check('hermes witness: one notice per bad wake', lines(hsent).map((m) => [m.lane, m.cause]).sort(), [['missing', 'missing'], ['nohead', 'unwitnessed'], ['raced', 'unwitnessed']]);
   // The pending wake takes its turn; the twice lane is folded AGAIN tonight (same session id, a new fold row), and
   // this night's wake ran on a prompt that was never rebuilt.
@@ -847,13 +849,13 @@ check("midday: a stale request from an ended session doesn't silence the next on
   writeFileSync(hf2, '# Checkpoint\nThe CHECKPOINT word is LARCH.\n');
   utimesSync(hf2, (now - 20 * 60_000) / 1000, (now - 20 * 60_000) / 1000);
   addTurn(homes.twice, 'twice', now - 10 * 60_000);
-  tick(hcfg);
+  htick();
   check('hermes witness: the second night of the same session is judged again (keyed by fold row, not tail)',
     heads().filter((e) => e.lane === 'twice').map((e) => e.reason), ['missing']);
   check('hermes witness: the first night is not told twice, and the finished pending turn raises nothing',
     heads().map((e) => e.lane).sort(), ['missing', 'nohead', 'raced', 'twice']);
   const wlog = existsSync(join(hroot, 'watch.log')) ? readFileSync(join(hroot, 'watch.log'), 'utf8') : '';
-  check('hermes witness: the good wakes are logged as witnessed', ['good', 'pending'].filter((l) => wlog.includes(`hermes wake head witnessed for ${l} `)), ['good', 'pending']);
+  check('hermes witness: the good wakes are logged as witnessed', ['good', 'pending', 'tilde'].filter((l) => wlog.includes(`hermes wake head witnessed for ${l} `)), ['good', 'pending', 'tilde']);
   if (!fail) rmSync(hroot, { recursive: true, force: true });
   else console.log(`(hermes scratch kept: ${hroot})`);
 }

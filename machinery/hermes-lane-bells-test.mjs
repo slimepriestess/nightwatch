@@ -36,7 +36,7 @@ function envOf(root, cfgFile) {
   return e;
 }
 /** A scratch hub with one hermes lane, lark. `quietMs`: the session row's age of last activity (null: no row). */
-async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null, window = false, daytime = false } = {}) {
+async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null, window = false, daytime = false, tilde = false } = {}) {
   const root = scratch('hub');
   for (const d of ['wakecycle', 'ladder', 'projects', 'hermes-home', 'spool']) mkdirSync(join(root, d), { recursive: true });
   const home = join(root, 'hermes-home');
@@ -44,7 +44,7 @@ async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0,
   const cfg = {
     weftRoot: root, defaultLane: 'lark', timezone: 'UTC',
     schedule: { sleep: hm(daytime ? 120 : -60), wake: hm(240), quietMs: 60_000, orphanQuietMs: 60_000, orphanGraceMs: graceMs },
-    lanes: { lark: { targetTokens: 128000, provider: 'hermes', ...(hermesHome ? { hermesHome: home, hermesBin: '/nowhere/hermes' } : {}) } },
+    lanes: { lark: { targetTokens: 128000, provider: 'hermes', ...(hermesHome ? { hermesHome: tilde ? '~/hermes-home' : home, hermesBin: '/nowhere/hermes' } : {}) } },
     notify: { macos: false },
     paths: { workdir: root, transcripts: join(root, 'projects'), spool: join(root, 'spool') },
   };
@@ -106,6 +106,12 @@ try {
   // A session nobody runs is not awake: --ring stops there (exit 3), before any bell, as for a codex session whose pid
   // is gone. The bell's own skip/fail (a gateway that dies between the check and the drop) is hermesBellPlan's, pinned
   // in hermeslane-test.mjs.
+  await check('--ring for a lane written with a ~/ hermesHome finds its gateway and drops the bell (Sonnet\'s #108 find)', async () => {
+    const h = await hub({ tilde: true });
+    const r = nightshift(h, '--ring', 'lark');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(spoolNotes(h).length, 1, decisions(r));
+  });
   await check('--ring with the gateway gone: not awake, nothing dropped (never to a session nobody runs)', async () => {
     const h = await hub({ live: false });
     const r = nightshift(h, '--ring', 'lark');
