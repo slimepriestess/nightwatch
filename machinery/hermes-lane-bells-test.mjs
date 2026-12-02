@@ -135,8 +135,13 @@ try {
     const { utimesSync } = await import('node:fs'); const t = new Date(Date.now() - 20 * 60_000); utimesSync(f, t, t);
     const r = nightshift(h, '--ring', 'lark');
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(readFileSync(h.log, 'utf8'), /STALE BELL CLAIM for lark: \.claimed-4242-1-bell\.txt \(20 min\)/);
+    const log = readFileSync(h.log, 'utf8');
+    assert.match(log, /STALE BELL CLAIM for lark: \.claimed-4242-1-bell\.txt \(20 min\)/);
+    assert.ok(log.includes(join(spool, '.reported-.claimed-4242-1-bell.txt')), 'the line names where the evidence is kept');
     assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-claim-stale".*"alarm":true/);
+    assert.ok(existsSync(join(spool, '.reported-.claimed-4242-1-bell.txt')) && !existsSync(f), 'kept, renamed as reported');
+    nightshift(h, '--ring', 'lark');
+    assert.equal((readFileSync(h.log, 'utf8').match(/STALE BELL CLAIM/g) ?? []).length, 1, 'said once, not at every bell (Sonnet\'s #105 re-check)');
   });
   await check('--ring when the note can\'t be written: a loud bell-failed, not a quiet log (Sonnet\'s N12)', async () => {
     const h = await hub();

@@ -203,6 +203,47 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   await until(() => existsSync(join(h.root, 'events.jsonl')), 15_000);   // let its waiter give up before cleanup
 }
 {
+  // the waiter's identity has two parts beside sleep.mjs: this session, and a run of the ritual (B2, B3). A sleep.mjs for
+  // another session, or something that only mentions sleep.mjs, is not a waiter.
+  const h = await liveHub({ window: false });
+  const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', '--', 'sleep.mjs', '--session', 'local-other', '--detached'], { stdio: 'ignore' }); procs.push(other);
+  await pause(200);
+  writeFileSync(join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`), `${other.pid}\n`);
+  const r = sleep(h, '--wait-turn-ms', '3000');
+  check('a pid file naming another session\'s sleep.mjs doesn\'t stop a new waiter (B3)', /when this turn ends/.test(r.stdout + r.stderr) && !/already waiting/.test(r.stdout + r.stderr), (r.stdout + r.stderr).slice(-200));
+  await until(() => existsSync(join(h.root, 'events.jsonl')), 15_000);
+}
+{
+  // two runs at the same instant (Sonnet's #105 re-check): one waiter, one fold
+  const h = await liveHub({ window: false });
+  const env = { ...process.env, WEFT_CONFIG: h.config, CLAUDE_CODE_SESSION_ID: '' };
+  for (const k of ['NIGHTWATCH_CONFIG', 'WEFT_LANE', 'NIGHTWATCH_LANE']) delete env[k];
+  const run = () => new Promise((res) => {
+    const c = spawn(process.execPath, [join(HERE, 'sleep.mjs'), '--lane', 'solo', '--session', SID, '--wait-turn-ms', '30000'], { env });
+    let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => res({ code, out }));
+  });
+  const [a, b] = await Promise.all([run(), run()]);
+  const started = [a, b].filter((x) => /when this turn ends/.test(x.out)).length;
+  const waiting = [a, b].filter((x) => /already waiting/.test(x.out)).length;
+  check('two runs at the same instant: one starts the waiter, the other says it is already waiting', started === 1 && waiting === 1, [a.out.slice(-120), b.out.slice(-120)]);
+  rmSync(join(h.home, '.turnlive'));
+  await until(() => foldRows(h).length >= 1);
+  await pause(3000);
+  check('two runs at the same instant: one fold, no trim-failed', foldRows(h).length === 1 && !(existsSync(join(h.root, 'events.jsonl')) && /trim-failed/.test(readFileSync(join(h.root, 'events.jsonl'), 'utf8'))), foldRows(h).length);
+}
+{
+  // the waiter removes its pid file only while the file still names it (B7)
+  const h = await liveHub({ window: false });
+  sleep(h, '--wait-turn-ms', '30000');
+  const pidFile = join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`);
+  await pause(300);
+  writeFileSync(pidFile, '424242\n');
+  rmSync(join(h.home, '.turnlive'));
+  await until(() => foldRows(h).length === 1);
+  await pause(500);
+  check('a pid file that names someone else is left alone when the waiter ends (B7)', existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim() === '424242');
+}
+{
   // a stop that fails for another reason than a live turn gives up at once, not at the deadline (S3)
   const h = await liveHub({ window: false });
   writeFileSync(join(h.home, '.stopbroken'), '');

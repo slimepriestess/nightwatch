@@ -332,9 +332,10 @@ try {
     const now = Date.now();
     writeFileSync(join(spool, '.claimed-4242-1-bell.txt'), 'x'); writeFileSync(join(spool, '.claimed-4243-2-bell.txt'), 'x');
     writeFileSync(join(spool, '3-bell.txt'), 'x');
+    for (const other of ['.DS_Store', '.reported-.claimed-1-0-bell.txt']) { writeFileSync(join(spool, other), 'x'); const o = new Date(now - 60 * 60_000); utimesSync(join(spool, other), o, o); }
     const old = new Date(now - 10 * 60_000); utimesSync(join(spool, '.claimed-4242-1-bell.txt'), old, old);
     const got = staleClaims(home, { now, olderMs: 5 * 60_000 });
-    assert.deepEqual(got.map((c) => c.name), ['.claimed-4242-1-bell.txt'], 'only the old claim; a fresh claim and a waiting note are not');
+    assert.deepEqual(got.map((c) => c.name), ['.claimed-4242-1-bell.txt'], 'only the old claim; a fresh claim, a waiting note, another dotfile (A3) and an already-reported claim are not');
     assert.ok(got[0].ageMs >= 10 * 60_000 - 2000);
     assert.deepEqual(staleClaims(scratch('noclaims')), [], 'no spool: none');
   });
