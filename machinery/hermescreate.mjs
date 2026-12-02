@@ -21,6 +21,8 @@ export const HERMES_RULINGS = [
   ['curator.enabled', 'false'],
   ['auxiliary.background_review.enabled', 'false'],
   ['model.provider', 'openrouter'],
+  ['memory.memory_enabled', 'false'],
+  ['memory.user_profile_enabled', 'false'],
 ];
 
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/;
@@ -30,6 +32,7 @@ export const modelIdProblem = (m) => (typeof m === 'string' && MODEL_ID.test(m) 
 export function hermesConfigYaml({ model, telemetry, contextFileMaxChars = 100_000 }) {
   if (modelIdProblem(model)) throw new Error(`model must be ${modelIdProblem(model)}`);
   if (typeof telemetry !== 'boolean') throw new Error('telemetry must be true or false (the person\'s answer)');
+  if (!Number.isInteger(contextFileMaxChars) || contextFileMaxChars < 1) throw new Error('contextFileMaxChars must be a whole number');
   const t = telemetry ? 'true' : 'false';
   return `# A Nightwatch lane's Hermes home (written by Add agent). Ra's rulings, checked again at every wake by wake.sh:
 # no adopted logins or guest account, Hermes's own compaction, Curator and background review off (the fold is the only

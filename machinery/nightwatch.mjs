@@ -24,7 +24,7 @@
  *
  * Written by: claude-fable-5, 2026-10-07
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -113,7 +113,7 @@ function loadSpec(path) {
     if (spec.op !== 'lane-add') die('A hermes agent is added to a hub that exists (Add agent), not created with it.');
     if (fs.kind === 'adopt') die('Adopting a running session is for Claude Code agents; a hermes agent starts from its own first session.');
     if (modelIdProblem(lane.model)) die(`lane.model must be ${modelIdProblem(lane.model)}.`);
-    if (typeof lane.telemetry !== 'boolean') die('lane.telemetry must be true or false: Hermes asks whether to share anonymous usage metrics, and the answer is the person\'s.');
+    if (typeof lane.telemetry !== 'boolean') die('lane.telemetry must be true or false: Hermes asks whether to share usage metrics with Nous Research, its maker, and the answer is the person\'s.');
     for (const k of ['hermesHome', 'hermesBin']) if (lane[k] !== undefined && (typeof lane[k] !== 'string' || !lane[k].trim())) die(`lane.${k} must be a path.`);
   }
   if (lane.provider === 'codex') {
@@ -479,6 +479,7 @@ function hermesHomeSteps(h, lane) {
         const file = join(h.home, 'config.yaml');
         if (existsSync(file) && readFileSync(file, 'utf8') !== yaml) throw new Error(`${file} is already there with another config; nothing was changed`);
         mkdirSync(h.home, { recursive: true, mode: 0o700 });
+        chmodSync(h.home, 0o700);   // mkdir's mode applies only on create; a wider existing home is tightened (it will hold the key)
         writeFileSync(file, yaml);
         const plugin = join(h.home, 'plugins', 'nightwatch-bell');
         rmSync(plugin, { recursive: true, force: true });

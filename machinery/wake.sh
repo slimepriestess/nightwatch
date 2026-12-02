@@ -111,7 +111,8 @@ if [ "$WEFT_PROVIDER" = hermes ]; then
     exit 7
   fi
   for RULING in auth.adopt_external_logins=false nous.guest=false compression.enabled=false curator.enabled=false \
-                auxiliary.background_review.enabled=false model.provider=openrouter; do
+                auxiliary.background_review.enabled=false model.provider=openrouter \
+                memory.memory_enabled=false memory.user_profile_enabled=false; do
     KEY="${RULING%%=*}"; WANT="${RULING#*=}"
     GOT="$(HERMES_HOME="$HERMES_HOME_DIR" "$HERMES_BIN" config get "$KEY" 2>/dev/null | tail -n 1)"
     if [ "$GOT" != "$WANT" ]; then

@@ -445,7 +445,7 @@ def add_slot(open_=False, step="form", steps=(), persona=None):
         <label data-part="model-claude"><span>Model</span><select data-field="model">{model_opts()}</select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel">{codex_model_opts()}</select></label>
         <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
-        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Hermes</span></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label>{icon("moon")} Sleep <input type="time" data-field="sleep" value="{esc(sc["sleep"])}" disabled></label>
           <label>{icon("sun")} Wake <input type="time" data-field="wake" value="{esc(sc["wake"])}" disabled></label></div>
