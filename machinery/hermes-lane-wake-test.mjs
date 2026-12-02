@@ -32,6 +32,8 @@ function hub({ receipt = { sessionId: SID }, lane = {}, cfg = GOOD } = {}) {
 if [ "$1 $2" = "config get" ]; then v=$(grep "^$3=" "${join(root, 'hermes.cfg')}" | cut -d= -f2-); [ -n "$v" ] && echo "$v" || echo "Config key not set: $3"; exit 0; fi
 if [ "$1 $2" = "sessions refresh-prompts" ]; then printf '%s\\n' "$*" >> "${join(root, 'hermes.calls')}"; exit 0; fi
 printf 'launch\\n' >> "${join(root, 'hermes.calls')}"
+printf '%s' "$PPID" > "${join(root, 'hermes.ppid')}"
+[ -f "${join(root, 'wakecycle')}/lane.$2" ] && printf 'yes' > "${join(root, 'registered-at-launch')}"
 printf '%s\\n' "$@" > "${join(root, 'hermes.argv')}"
 printf '%s' "\${HERMES_HOME-unset}" > "${join(root, 'hermes.home')}"
 exit 0
@@ -73,13 +75,24 @@ try {
     assert.equal(read(r, 'hermes.home'), join(r, 'hermes-home'));
     assert.equal(existsSync(join(r, 'claude-ran')), false, 'never claude');
   });
-  check('a first wake starts a fresh classic chat, still with the head in SOUL.md', () => {
-    const r = mk({ receipt: { firstWake: true } });
+  check('the wake registers the session (lane.<id>, its own pid) BEFORE launching, so the nightshift can confirm it', () => {
+    const r = mk();
     const res = wake(r);
     assert.equal(res.status, 0, res.stdout + res.stderr);
-    assert.deepEqual(read(r, 'hermes.argv').trim().split('\n'), ['chat']);
-    assert.ok(read(r, 'hermes-home/SOUL.md')?.includes('SPRUCE'));
-    assert.doesNotMatch(read(r, 'hermes.calls'), /refresh-prompts/, 'nothing to refresh on a fresh session');
+    const entry = JSON.parse(read(r, `wakecycle/lane.${SID}`) ?? 'null');
+    assert.ok(entry, 'a registry entry for the resumed session');
+    assert.equal(entry.lane, 'main'); assert.equal(entry.provider, 'hermes');
+    assert.equal(String(entry.pid), read(r, 'hermes.ppid'), 'the pid is the process hermes runs under (wake.sh waits on it)');
+    assert.equal(read(r, 'registered-at-launch'), 'yes');
+  });
+  check('a first wake of a hermes lane is refused until Add agent can create it (no id to register: the nightshift would relaunch it)', () => {
+    const r = mk({ receipt: { firstWake: true } });
+    writeFileSync(join(r, 'hermes-home', 'SOUL.md'), 'yesterday\n');
+    const res = wake(r);
+    assert.equal(res.status, 7, res.stdout + res.stderr);
+    assert.match(log(r), /WAKE REFUSED for main: .*first wake/);
+    assert.equal(read(r, 'hermes.calls'), null);
+    assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
   });
   check('a hermes lane without hermesHome and hermesBin is refused, nothing launched', () => {
     const r = mk({ lane: { hermesHome: undefined, hermesBin: undefined } });
@@ -88,7 +101,8 @@ try {
     assert.match(log(r), /hermes lane with no lanes\.main\.hermesHome or hermesBin/);
     assert.equal(read(r, 'hermes.calls'), null);
   });
-  for (const [key, bad] of [['auth.adopt_external_logins', 'true'], ['auxiliary.background_review.enabled', 'true'], ['model.provider', null]]) {
+  for (const [key, bad] of [['auth.adopt_external_logins', 'true'], ['nous.guest', 'true'], ['compression.enabled', 'true'],
+    ['curator.enabled', 'true'], ['auxiliary.background_review.enabled', 'true'], ['model.provider', null], ['model.provider', 'nous']]) {
     check(`a ruling not in effect (${key} = ${bad ?? 'unset'}) refuses the wake, naming it, before SOUL.md is touched`, () => {
       const cfg = { ...GOOD }; if (bad === null) delete cfg[key]; else cfg[key] = bad;
       const r = mk({ cfg });
@@ -96,6 +110,7 @@ try {
       const res = wake(r);
       assert.equal(res.status, 7, res.stdout + res.stderr);
       assert.match(log(r), new RegExp(`WAKE REFUSED for main: .*${key.replace(/\./g, '\\.')}`));
+      assert.equal(read(r, `wakecycle/lane.${SID}`), null, 'a refused wake registers nothing');
       assert.doesNotMatch(read(r, 'hermes.calls') ?? '', /launch|refresh/);
       assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
     });
