@@ -71,6 +71,7 @@ try {
     const dead = scratch('dead'); const p = await stand(GW_ARGS); const start = recordedStart(p.pid); p.kill(); await sleep(200);
     record(dead, { pid: p.pid, start_time: start });
     assert.equal(hermesGateway(dead), null, 'the gateway has exited');
+    assert.equal(hermesGateway(dead, { alive: () => false, commandOf: () => 'python -m hermes_cli.main gateway run', started: () => startOf(process.pid) && { ticks: start, epochMs: start * 10 } }), null, 'dead by kill(0), whatever ps last said');
     const other = scratch('other'); const o = await stand(['-m', 'hermes_cli.main', 'chat']);
     record(other, { pid: o.pid, start_time: recordedStart(o.pid) });
     assert.equal(hermesGateway(other), null, 'a live process that is not a gateway');
