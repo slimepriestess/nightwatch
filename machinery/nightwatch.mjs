@@ -34,7 +34,7 @@ import { DEFAULT_WAKE_PROMPT, wakePromptProblem } from './versioncheck.mjs';
 import { configEnv, machineZone } from './config.mjs';
 import { applyRetention, stepFor, survey } from './retention.mjs';
 import { appServerRpc, codexBinFor, laneHooksJson, trustLaneHook } from './codexlane.mjs';
-import { HERMES_RULINGS, foldTargetFor, hermesConfigYaml, modelIdProblem, modelWindow, parseImportedId, seedTranscript } from './hermescreate.mjs';
+import { HERMES_RULINGS, foldTargetFor, hermesConfigYaml, modelIdProblem, modelListing, parseImportedId, seedTranscript } from './hermescreate.mjs';
 
 const WC = dirname(fileURLToPath(import.meta.url));
 const HOME = homedir();
@@ -458,7 +458,12 @@ const hermesBinFor = (configured) => {
   const beside = join(dirname(process.execPath), 'hermes');
   return existsSync(beside) ? beside : 'hermes';
 };
-const hermesRun = (h, args) => execFileSync(h.bin, args, { env: { ...process.env, HERMES_HOME: h.home }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
+// Hermes gets a plain environment, not nightwatch's own (its config paths, the GUI's knobs): a HERMES_HOME isolates its
+// state, not the machine (feedback_sandbox_is_not_isolation; Sonnet's #107 read).
+const HERMES_ENV_KEEP = ['HOME', 'PATH', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL', 'TERM'];
+const hermesRun = (h, args) => execFileSync(h.bin, args, {
+  env: { ...Object.fromEntries(HERMES_ENV_KEEP.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]])), HERMES_HOME: h.home },
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 
 // Leg 4: a hermes agent's home, before the claim (inert without a config entry). Its config holds Ra's rulings and the
 // person's telemetry answer; the nightwatch-bell plugin is installed and enabled with gateway injection (how a bell
@@ -491,7 +496,7 @@ function hermesHomeSteps(h, lane) {
       },
     },
     {
-      verb: 'Make', what: 'their first session', detail: 'imported into Hermes from a two-line seed (nothing said yet), so the first wake resumes it; no model is called',
+      verb: 'Make', what: 'their first session', detail: 'imported into Hermes from a one-line seed (nightwatch\'s note that nothing has happened yet), so the first wake resumes it; no model is called',
       run() {
         const seed = join(h.home, 'nightwatch-first-session.jsonl');
         writeFileSync(seed, seedTranscript({ lane: lane.id }));
@@ -500,6 +505,8 @@ function hermesHomeSteps(h, lane) {
         const id = parseImportedId(out);
         if (!id) throw new Error(`hermes sessions import named no session (${out.trim().split('\n')[0] || 'no output'})`);
         h.firstSession = id;
+        // titled as the lane's, not "Imported from Claude Code: …" (Sonnet's #107 read); a failure here is cosmetic
+        try { hermesRun(h, ['sessions', 'rename', id, `${lane.id} (Nightwatch)`]); } catch {}
         // `sessions import` starts a gateway (RAN 12/02); stop it, so nothing of this agent runs before its first wake
         try { hermesRun(h, ['gateway', 'stop']); } catch {}
       },
@@ -915,13 +922,18 @@ try {
   if (cmd === 'plan' || cmd === 'apply') {
     if (!arg) die(`${cmd} needs a spec file.`);
     const spec = loadSpec(arg);
-    // A hermes agent with no fold target gets one from its model's window (OpenRouter's public list; hermes lane leg 4):
-    // half of it, at most 250k. The plan says where it came from. WEFT_NW_MODEL_LIST names a saved list (tests).
-    if (spec.op === 'lane-add' && spec.lane.provider === 'hermes' && spec.lane.targetTokens == null) {
+    // A hermes agent's model, checked against OpenRouter's public list (hermes lane leg 4): one the list doesn't carry
+    // is refused when the list answered (a typo would otherwise run on a guessed window; Sonnet's #107 read). With no
+    // fold target, it gets half the model's window, at most 250k, and the plan says where from. WEFT_NW_MODEL_LIST
+    // names a saved list (tests).
+    if (spec.op === 'lane-add' && spec.lane.provider === 'hermes') {
       const list = process.env.WEFT_NW_MODEL_LIST;
-      const w = await modelWindow(spec.lane.model, list ? { fetchJson: async () => JSON.parse(readFileSync(list, 'utf8')) } : {});
-      spec.lane.targetTokens = foldTargetFor(w);
-      spec.lane.windowTokens = w;
+      const info = await modelListing(spec.lane.model, list ? { fetchJson: async () => JSON.parse(readFileSync(list, 'utf8')) } : {});
+      if (info.reachable && !info.listed) die(`${spec.lane.model} isn't on OpenRouter's model list (checked just now): check the model id.`);
+      if (spec.lane.targetTokens == null) {
+        spec.lane.targetTokens = foldTargetFor(info.window);
+        spec.lane.windowTokens = info.window;
+      }
     }
     const { steps, hub, ctx } = spec.op === 'init' ? initSteps(spec) : laneAddSteps(spec);
     if (cmd === 'plan') {

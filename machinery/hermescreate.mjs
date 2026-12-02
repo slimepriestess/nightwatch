@@ -70,14 +70,13 @@ plugins:
 `;
 }
 
-/** A two-line Claude Code transcript to import as the lane's first session: nothing said yet, nothing pretended. */
+/** A one-row Claude Code transcript to import as the lane's first session: the machine's line, nothing in the agent's
+ *  voice (an assistant row would show on the resumed screen as the agent's own words; Sonnet's #107 read). RAN 12/02:
+ *  a one-row seed imports, and resuming it takes no turn by itself. */
 export function seedTranscript({ lane, now = new Date() }) {
-  const sid = randomUUID(), at = now.toISOString();
-  const row = (type, message) => ({ type, uuid: randomUUID(), parentUuid: null, sessionId: sid, timestamp: at, cwd: '/', message });
-  return [
-    row('user', { role: 'user', content: `[nightwatch] ${lane}'s first session, made by Add agent. Nothing has happened yet; the first wake opens it.` }),
-    row('assistant', { role: 'assistant', model: 'none', content: [{ type: 'text', text: '(not yet woken)' }] }),
-  ].map((r) => JSON.stringify(r)).join('\n') + '\n';
+  const row = { type: 'user', uuid: randomUUID(), parentUuid: null, sessionId: randomUUID(), timestamp: now.toISOString(), cwd: '/',
+    message: { role: 'user', content: `[nightwatch] ${lane}'s first session, made by Add agent. Nothing has happened yet; the first wake opens it.` } };
+  return JSON.stringify(row) + '\n';
 }
 
 /** The new session's id from `hermes sessions import`'s output ("✓ Imported Claude Code session as <id>"), or null. */
@@ -88,13 +87,16 @@ export function parseImportedId(out) {
 
 /** The model's context window in tokens from OpenRouter's public model list, or null (unknown, or the list
  *  unreachable). `fetchJson(url)` returns the parsed body. */
-export async function modelWindow(model, { fetchJson = async (url) => (await fetch(url, { signal: AbortSignal.timeout(10_000) })).json() } = {}) {
-  try {
-    const body = await fetchJson('https://openrouter.ai/api/v1/models');
-    const m = (body?.data ?? []).find((x) => x?.id === model);
-    const n = Number(m?.context_length);
-    return Number.isFinite(n) && n > 0 ? n : null;
-  } catch { return null; }
+export async function modelWindow(model, deps = {}) { return (await modelListing(model, deps)).window; }
+
+/** {reachable, listed, window}: whether OpenRouter's public list answered, whether it lists `model`, and its window. */
+export async function modelListing(model, { fetchJson = async (url) => (await fetch(url, { signal: AbortSignal.timeout(10_000) })).json() } = {}) {
+  let body;
+  try { body = await fetchJson('https://openrouter.ai/api/v1/models'); } catch { return { reachable: false, listed: null, window: null }; }
+  if (!Array.isArray(body?.data)) return { reachable: false, listed: null, window: null };
+  const m = body.data.find((x) => x?.id === model);
+  const n = Number(m?.context_length);
+  return { reachable: true, listed: !!m, window: Number.isFinite(n) && n > 0 ? n : null };
 }
 
 /** The fold target a window allows: half of it, at most 250k; unknown windows get Hermes's own floor (64k) halved. */

@@ -152,7 +152,7 @@ try {
     assert.match(y, /allow_gateway_injection: true/);
     assert.throws(() => hermesConfigYaml({ model: 'a/b' }), /telemetry/);
   });
-  await check('the seed is two Claude Code lines that pretend nothing; the import\'s id is read from Hermes\'s own line', () => {
+  await check('the seed is one machine line that pretends nothing; the import\'s id is read from Hermes\'s own line', () => {
     // one user row, the machine's: an assistant row would show on the resumed screen as the agent's own line
     // (Sonnet's #107 read); RAN 12/02: a one-row seed imports, and its resume takes no turn by itself
     const lines = seedTranscript({ lane: 'lark' }).trim().split('\n').map((l) => JSON.parse(l));
