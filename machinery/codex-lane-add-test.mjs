@@ -88,7 +88,7 @@ try {
   await check('refusals, each one sentence: adopting into codex, a codex hub at init, an unknown provider', () => {
     assert.match(dies('apply', spec({ op: 'lane-add', lane: { id: 'owl', model: 'm', provider: 'codex', firstSession: { kind: 'adopt', sessionId: 'x' } } }), cfgPath) ?? '', /a codex agent starts fresh/);
     assert.match(dies('apply', spec({ op: 'init', hub: join(scratch, 'h2'), lane: { id: 'a', model: 'm', provider: 'codex' }, persona: { about: 'x', person: 'y' } })) ?? '', /added to a hub that exists/);
-    assert.match(dies('apply', spec({ op: 'lane-add', lane: { id: 'owl', model: 'm', provider: 'hermes' } }), cfgPath) ?? '', /must be "claude-code" or "codex"/);
+    assert.match(dies('apply', spec({ op: 'lane-add', lane: { id: 'owl', model: 'm', provider: 'gemini' } }), cfgPath) ?? '', /must be "claude-code", "codex" or "hermes"/);   // hermes is known since leg 4
     assert.equal(cfg().lanes.owl, undefined);
   });
 
