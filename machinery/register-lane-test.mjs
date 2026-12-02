@@ -151,24 +151,35 @@ try {
   const other = spawn('sleep', ['60'], { stdio: 'ignore' });
   // A live codex lane's session: its entry must survive the prune too.
   const liveCodex = spawn('sleep', ['60'], { argv0: 'codex', stdio: 'ignore' });
+  // A live hermes lane's session (leg 3): its registry pid is the `sh …/wake.sh` that waits on hermes, so the
+  // stand-in's command line names wake.sh. The same command under a non-hermes row is still pruned.
+  const wakeArgs = ['-e', 'setTimeout(() => {}, 60000)', '--', '/x/nightwatch/machinery/wake.sh', 'alpha'];
+  const liveHermes = spawn(process.execPath, wakeArgs, { argv0: 'sh', stdio: 'ignore' });
+  const wakeNotHermes = spawn(process.execPath, wakeArgs, { argv0: 'sh', stdio: 'ignore' });
   try {
-    const old = (sid, pid) => {
+    const old = (sid, pid, provider) => {
       const f = join(hub, 'wakecycle', `lane.${sid}`);
-      writeFileSync(f, JSON.stringify({ lane: 'alpha', pid, at: '2026-10-01T00:00:00Z' }) + '\n');
+      writeFileSync(f, JSON.stringify({ lane: 'alpha', pid, ...(provider ? { provider } : {}), at: '2026-10-01T00:00:00Z' }) + '\n');
       const t = new Date(Date.now() - 9 * 86400e3); utimesSync(f, t, t);
     };
     old('sid-live', live.pid);
     old('sid-dead', 999999);
     old('sid-notclaude', other.pid);
     old('sid-live-codex', liveCodex.pid);
+    old('sid-live-hermes', liveHermes.pid, 'hermes');
+    old('sid-wake-not-hermes', wakeNotHermes.pid, 'claude-code');
     run({ NIGHTWATCH_CONFIG: cfg }, 'sid-plain'); // an unlaned session opened in the hub runs the prune
     check('a week-old entry whose claude is still running is kept (#69)', () => assert.ok(existsSync(join(hub, 'wakecycle', 'lane.sid-live'))));
     check('a week-old entry whose process is gone is pruned', () => assert.ok(!existsSync(join(hub, 'wakecycle', 'lane.sid-dead'))));
     check('a week-old entry whose pid is now some other program is pruned', () => assert.ok(!existsSync(join(hub, 'wakecycle', 'lane.sid-notclaude'))));
     check('a fresh entry is kept', () => assert.ok(existsSync(join(hub, 'wakecycle', 'lane.sid-new'))));
     check('a week-old entry whose codex is still running is kept (leg 2)', () => assert.ok(existsSync(join(hub, 'wakecycle', 'lane.sid-live-codex'))));
+    check('a week-old hermes entry whose wake.sh is still running is kept (hermes leg 3)', () => assert.ok(existsSync(join(hub, 'wakecycle', 'lane.sid-live-hermes'))));
+    check('a week-old non-hermes entry on a wake.sh pid is pruned', () => assert.ok(!existsSync(join(hub, 'wakecycle', 'lane.sid-wake-not-hermes'))));
   } finally {
     liveCodex.kill();
+    liveHermes.kill();
+    wakeNotHermes.kill();
     live.kill();
     other.kill();
   }
