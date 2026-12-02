@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
-import { dropBellNote, hermesBellPlan, hermesGateway, hermesLiveSessions, hermesQuietMs } from './hermeslane.mjs';
+import { dropBellNote, hermesBellPlan, hermesClose, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -261,11 +261,29 @@ function liveSessions() {
   for (const s of hermesLiveSessions(WAKECYCLE, hermesHomeOf)) {
     if (seenPids.has(s.pid)) continue;
     seenPids.add(s.pid);
-    out.push({ pid: s.pid, sessionId: s.sessionId, provider: 'hermes', at: s.at });
+    out.push({ pid: s.pid, sessionId: s.sessionId, provider: 'hermes', at: s.at, row: s.row });
   }
   return out;
 }
 const hermesHomeOf = (lane) => CFG.lanes?.[lane]?.hermesHome ?? null;
+// Closing a hermes session ends its window as well as its gateway (Sonnet's #105 read): the gateway alone leaves the
+// window's wake.sh waiting on its hermes, and the #98 guard then refuses the next wake as ALREADY AWAKE. Each is
+// identified before its SIGTERM (hermesClose); what isn't stopped is said in the log.
+function closeHermes(session) {
+  const r = hermesClose({ gatewayPid: session.pid, row: session.row, sessionId: session.sessionId });
+  const sid8 = session.sessionId.slice(0, 8);
+  if (r.window) log(`ended hermes window pid ${r.window.pid} (wake.sh ${r.window.wakePid}'s hermes --resume ${sid8}…)`);
+  if (r.gateway) log(`stopped hermes gateway pid ${r.gateway} (session ${sid8}…)`);
+  for (const n of r.notes) log(`hermes close for ${sid8}…: ${n}`);
+  return r;
+}
+// What a preflight says it would end for a hermes session's window (read only).
+function hermesWindowLine(session) {
+  const sid8 = session.sessionId.slice(0, 8);
+  const w = hermesWindow(session.row, session.sessionId);
+  return w ? `end hermes window pid ${w.pid} (wake.sh ${w.wakePid}'s hermes --resume ${sid8}…)`
+    : `find no hermes window to end for ${sid8}… (the row's pid ${session.row?.pid ?? '?'} is not a running wake.sh with a hermes resuming it)`;
+}
 // A hermes session's lane, from the registry's own row: {lane, home} (home null when the lane names no hermesHome),
 // or null for any other session.
 function hermesOf(sessionId) {
@@ -604,7 +622,12 @@ const io = {
     const nw = join(WAKECYCLE, `next-wake.${lane}.json`);
     return existsSync(nw) ? statSync(nw).mtimeMs : 0;
   },
-  closePid: (pid) => process.kill(pid, 'SIGTERM'),
+  // `session` (the live session the pid came from) lets a hermes close end its window too.
+  closePid: (pid, session = null) => {
+    if (session?.provider !== 'hermes') return process.kill(pid, 'SIGTERM');
+    const r = closeHermes(session);
+    if (!r.gateway && !r.window) throw new Error(r.notes.join('; '));
+  },
   cannotAnswer: (sessionId) => sessionCannotAnswer(sessionId),
   lastEntryIsApiError: (sessionId) => {
     if (codexOf(sessionId) || hermesOf(sessionId)) return false;   // a Claude Code transcript's marker; codex and hermes have none
@@ -642,8 +665,9 @@ const io = {
       return busy;
     } catch { return []; }
   },
-  killAndWait: (pid, timeoutMs = 30_000) => {
-    try { process.kill(pid, 'SIGTERM'); } catch { return true; }
+  killAndWait: (pid, timeoutMs = 30_000, session = null) => {
+    if (session?.provider === 'hermes') closeHermes(session);   // the window too; then wait on the gateway, as for any panel
+    else try { process.kill(pid, 'SIGTERM'); } catch { return true; }
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       try { process.kill(pid, 0); } catch { return true; }
@@ -713,7 +737,7 @@ function tryOrphanFold(io, lane, laneState, st, sid, { deferKey }) {
       }
       return 'deferred';
     }
-    if (!io.killAndWait(panel.pid)) {
+    if (!io.killAndWait(panel.pid, undefined, panel)) {
       io.log(`orphan fold: ${lane} panel ${panel.pid} would not exit — retrying next tick`);
       return 'retry';
     }
@@ -855,7 +879,7 @@ function tickWith(io) {
           if (nwMtime > 0 && io.quietMs(old.sessionId) >= QUIET_MS) {
             io.log(`closing ${lane} panel for refresh (pid ${old.pid}, session ${old.sessionId.slice(0, 8)}…)`);
             io.emit('panel-closed', { lane, session: old.sessionId, refresh: true });
-            try { io.closePid(old.pid); laneState.closedAt = now; io.saveState(st); } catch (e) { io.log(`refresh close failed: ${e.message}`); }
+            try { io.closePid(old.pid, old); laneState.closedAt = now; io.saveState(st); } catch (e) { io.log(`refresh close failed: ${e.message}`); }
           }
           continue; // old window still up (or just closed) — wake next tick
         }
@@ -912,7 +936,7 @@ function tickWith(io) {
         io.log(`closing ${lane} panel (pid ${live[0].pid}, session ${live[0].sessionId.slice(0, 8)}…) — slept and quiet`);
         io.emit('panel-closed', { lane, session: live[0].sessionId });
         try {
-          io.closePid(live[0].pid);
+          io.closePid(live[0].pid, live[0]);
           laneState.closedAt = now;
           io.saveState(st);
         } catch (e) { io.log(`close failed: ${e.message}`); }
@@ -2176,8 +2200,8 @@ if (process.argv.includes('--preflight')) {
     emit: () => {}, // preflight narrates; it never writes the event stream
     saveState: () => {},
     ringBell: (lane, sess) => say(`ring the sleep-bell for ${lane} (session ${String(sess?.sessionId ?? sess).slice(0, 8)}…)`),
-    closePid: (pid) => say(`close panel pid ${pid}`),
-    killAndWait: (pid) => { say(`close panel pid ${pid} (and wait)`); return true; },
+    closePid: (pid, s) => { if (s?.provider === 'hermes') say(hermesWindowLine(s)); say(`close panel pid ${pid}`); },
+    killAndWait: (pid, _t, s) => { if (s?.provider === 'hermes') say(hermesWindowLine(s)); say(`close panel pid ${pid} (and wait)`); return true; },
     emergencyFold: (lane, sid) => { say(`orphan-fold ${lane} (session ${String(sid).slice(0, 8)}…)`); return true; },
     launchWake: (lane) => say(`launch a Terminal wake for ${lane}`),
     log: (line) => console.log(`[decision] ${line}`),
