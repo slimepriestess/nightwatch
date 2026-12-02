@@ -917,12 +917,14 @@ input[type="checkbox"] { accent-color: var(--vf-b); }
   background: repeating-linear-gradient(135deg, var(--rd) 0 5px, transparent 5px 10px); opacity: .9;
   clip-path: polygon(0 0, 100% 0, 100% 100%); } /* a corner block under the cut, clear of the text and buttons */
 .nw-alert > .nw-icon, .nw-alarm > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 3px #ff4a33) drop-shadow(0 0 8px var(--rd)); }
-.nw-alert [data-part="title"], .nw-alarm [data-part="title"] { color: var(--rd-core); text-shadow: var(--rd-glow); font: 700 13px var(--wd-jp); text-transform: uppercase; letter-spacing: .06em; padding-right: 26px; }
+.nw-alert [data-part="title"], .nw-alarm [data-part="title"] { color: var(--rd-core); text-shadow: var(--rd-glow); font: 700 13px var(--wd-jp); text-transform: uppercase; letter-spacing: .06em; padding-right: 12px;
+  grid-column: 2 / -1; } /* the title takes the full row; the time rides the badge's line (below) */
 /* the badge on its own line above the title, so a narrow card never squeezes the title word by word */
-.nw-alert [data-part="title"]::before, .nw-alarm [data-part="title"]::before { content: "警告 WARNING"; display: block; width: fit-content; margin-bottom: 5px; padding: 1px 6px;
+.nw-alert [data-part="title"]::before, .nw-alarm [data-part="title"]::before { content: "警告 WARNING"; display: block; width: fit-content; white-space: nowrap; margin-bottom: 5px; padding: 1px 6px;
   font: 800 11px var(--wd-jp); letter-spacing: .04em; color: #0a0204; background: var(--rd-core); box-shadow: 0 0 8px #ff4a33, 0 0 16px var(--rd); text-shadow: none; }
 .nw-alert [data-part="cause"], .nw-alarm [data-part="cause"] { color: #c8b3c0; font-size: 12.5px; }
-.nw-alert [data-part="time"], .nw-alarm [data-part="time"] { font-family: var(--wd-dot); color: var(--rd-core); text-shadow: var(--rd-glow); }
+.nw-alert [data-part="time"], .nw-alarm [data-part="time"] { font-family: var(--wd-dot); color: var(--rd-core); text-shadow: var(--rd-glow);
+  position: absolute; top: 2px; right: 42px; line-height: 1; padding-top: 9px; }
 /* the warn tier is the same plaque in amber: 注意 CAUTION */
 .nw-alert[data-level="warn"] { box-shadow: var(--wd-edge), inset 0 0 0 1px var(--am) !important; }
 .nw-alert[data-level="warn"]::after { background: repeating-linear-gradient(135deg, var(--am) 0 5px, transparent 5px 10px); }
