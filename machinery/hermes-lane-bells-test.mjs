@@ -142,6 +142,13 @@ try {
     assert.ok(existsSync(join(spool, '.reported-.claimed-4242-1-bell.txt')) && !existsSync(f), 'kept, renamed as reported');
     nightshift(h, '--ring', 'lark');
     assert.equal((readFileSync(h.log, 'utf8').match(/STALE BELL CLAIM/g) ?? []).length, 1, 'said once, not at every bell (Sonnet\'s #105 re-check)');
+    // a second, different claim gone stale later is said in its turn: the first one's report hides nothing
+    const f2 = join(spool, '.claimed-4343-2-bell.txt'); writeFileSync(f2, '\nanother'); utimesSync(f2, t, t);
+    nightshift(h, '--ring', 'lark');
+    const said = readFileSync(h.log, 'utf8').match(/STALE BELL CLAIM[^\n]*/g) ?? [];
+    assert.equal(said.length, 2, said.join(' | '));
+    assert.match(said[1], /\.claimed-4343-2-bell\.txt/);
+    assert.doesNotMatch(said[1], /4242/, 'and the first is not said again');
   });
   await check('--ring when the note can\'t be written: a loud bell-failed, not a quiet log (Sonnet\'s N12)', async () => {
     const h = await hub();
