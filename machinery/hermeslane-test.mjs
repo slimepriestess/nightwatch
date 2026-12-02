@@ -124,6 +124,26 @@ try {
     assert.deepEqual(hermesLiveSessions(join(wc, 'missing'), homeOf), [], 'no registry');
   });
 
+  await check('a resumed session not yet spoken to: ended in the store until its first turn, live while its wake.sh runs', async () => {
+    // RAN 12/01 (probe leg3_home): `hermes --resume` leaves ended_at/end_reason (cli_close) set until the first turn
+    // (Hermes reopens lazily), so the store alone can't tell a woken window from a closed one with its gateway lingering.
+    const home = scratch('rhome'), wc = scratch('rwc'), gw = await stand(GW_ARGS), now = Date.now();
+    record(home, { pid: gw.pid, start_time: recordedStart(gw.pid) });
+    stateDb(home, [{ id: SID, started: now / 1000 - 3600, ended: now / 1000 - 600, last: now / 1000 - 700 }]);
+    const homeOf = () => home;
+    const wake = await stand(['/x/nightwatch/machinery/wake.sh', 'hx']);   // a process whose command names wake.sh
+    const row = (pid, atMs) => writeFileSync(join(wc, `lane.${SID}`), JSON.stringify({ lane: 'hx', pid, provider: 'hermes', at: new Date(atMs).toISOString() }) + '\n');
+    row(wake.pid, Date.now() + 1000);
+    assert.equal(hermesLiveSessions(wc, homeOf)[0]?.sessionId, SID, 'the window is open: its wake.sh runs');
+    row(wake.pid, Date.now() - 3600_000);
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'a process younger than its row is another one (a recycled pid)');
+    const other = await stand(['--some-other-program']);
+    row(other.pid, Date.now() + 1000);
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'the row\'s pid runs something else now');
+    row(999999, Date.now());
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'the window was closed (cli_close): its wake.sh is gone, the gateway lingering');
+  });
+
   await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome', () => {
     assert.deepEqual(hermesBellPlan({ hermesHome: '/h', gateway: { pid: 5 } }), { act: 'drop' });
     assert.deepEqual(hermesBellPlan({ hermesHome: '/h', gateway: null }), { act: 'skip', why: 'no live gateway' });
