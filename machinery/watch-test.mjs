@@ -792,6 +792,7 @@ check("midday: a stale request from an ended session doesn't silence the next on
     ['nohead', NEW, now - 5 * 3600_000, 1], // saved before the fold: not this wake's
     ['pending', NEW, now - 90 * 60_000, 0], // folded and woken, no turn yet: the prompt isn't rebuilt yet
     ['twice', NEW, now - 90 * 60_000, 1], // folded again below, the same session
+    ['raced', NEW, now - 10 * 60_000, 1], // the head was rewritten after this wake's first turn (60 min ago): not this wake's
   ];
   const folds = [];
   const sid = (lane) => `local-${lane}`; // real ids are unique per session (local-<64 hex>)
@@ -834,14 +835,14 @@ check("midday: a stale request from an ended session doesn't silence the next on
   tick(hcfg);
   const heads = () => lines(hev).filter((e) => e.kind === 'head-not-in-prompt');
   check('hermes witness: a stale prompt and an unsaved head each raise head-not-in-prompt, red, with its reason',
-    heads().map((e) => [e.lane, e.reason, e.alarm, e.provider]).sort(), [['missing', 'missing', true, 'hermes'], ['nohead', 'unwitnessed', true, 'hermes']]);
+    heads().map((e) => [e.lane, e.reason, e.alarm, e.provider]).sort(), [['missing', 'missing', true, 'hermes'], ['nohead', 'unwitnessed', true, 'hermes'], ['raced', 'unwitnessed', true, 'hermes']]);
   check('hermes witness: a good wake and a wake with no turn yet raise nothing', ['good', 'pending', 'twice'].filter((l) => heads().some((e) => e.lane === l)), []);
-  check('hermes witness: one notice per bad wake', lines(hsent).map((m) => [m.lane, m.cause]).sort(), [['missing', 'missing'], ['nohead', 'unwitnessed']]);
+  check('hermes witness: one notice per bad wake', lines(hsent).map((m) => [m.lane, m.cause]).sort(), [['missing', 'missing'], ['nohead', 'unwitnessed'], ['raced', 'unwitnessed']]);
   // The pending wake takes its turn; the twice lane is folded AGAIN tonight (same session id, a new fold row), and
   // this night's wake ran on a prompt that was never rebuilt.
   addTurn(homes.pending, 'pending', now - 5 * 60_000);
   const fold2 = now - 30 * 60_000;
-  writeFileSync(join(hdirs.ladder, 'folds.jsonl'), [...folds, { ...folds[4], at: iso(fold2) }].map((f) => JSON.stringify(f)).join('\n') + '\n');
+  writeFileSync(join(hdirs.ladder, 'folds.jsonl'), [...folds, { ...folds.find((f) => f.tail === sid('twice')), at: iso(fold2) }].map((f) => JSON.stringify(f)).join('\n') + '\n');
   const hf2 = join(hdirs.wakecycle, 'last-head.twice');
   writeFileSync(hf2, '# Checkpoint\nThe CHECKPOINT word is LARCH.\n');
   utimesSync(hf2, (now - 20 * 60_000) / 1000, (now - 20 * 60_000) / 1000);
@@ -850,7 +851,7 @@ check("midday: a stale request from an ended session doesn't silence the next on
   check('hermes witness: the second night of the same session is judged again (keyed by fold row, not tail)',
     heads().filter((e) => e.lane === 'twice').map((e) => e.reason), ['missing']);
   check('hermes witness: the first night is not told twice, and the finished pending turn raises nothing',
-    heads().map((e) => e.lane).sort(), ['missing', 'nohead', 'twice']);
+    heads().map((e) => e.lane).sort(), ['missing', 'nohead', 'raced', 'twice']);
   const wlog = existsSync(join(hroot, 'watch.log')) ? readFileSync(join(hroot, 'watch.log'), 'utf8') : '';
   check('hermes witness: the good wakes are logged as witnessed', ['good', 'pending'].filter((l) => wlog.includes(`hermes wake head witnessed for ${l} `)), ['good', 'pending']);
   if (!fail) rmSync(hroot, { recursive: true, force: true });

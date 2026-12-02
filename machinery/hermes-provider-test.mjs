@@ -113,7 +113,7 @@ check('an empty tail is a problem', tailProblems([]).length > 0);
 {
   const head = '# Checkpoint\nThe CHECKPOINT word is SPRUCE.\n';
   check('witness: the head inside the prompt is ok', hermesHeadWitness({ prompt: head + '\nFor help with Hermes...', head }).status === 'ok');
-  check('witness: a head whose trailing newline the prompt dropped is still ok', hermesHeadWitness({ prompt: head.trim() + '\n\nFor help', head }).status === 'ok');
+  check('witness: a head whose trailing newline the prompt dropped is still ok', hermesHeadWitness({ prompt: head.trimEnd() + ' For help', head }).status === 'ok');
   check('witness: an old checkpoint in the prompt is missing', hermesHeadWitness({ prompt: '# Checkpoint\nThe CHECKPOINT word is BIRCH.\n...', head }).status === 'missing');
   check('witness: a head cut in its middle (P3) is missing', hermesHeadWitness({ prompt: '# Checkpoint\nThe CHECKPOINT ... [truncated] SPRUCE.', head }).status === 'missing');
   check('witness: no stored prompt is missing, not ok', hermesHeadWitness({ prompt: null, head }).status === 'missing');
