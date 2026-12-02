@@ -287,6 +287,32 @@ try {
     assert.deepEqual(sent, ['SIGTERM'], 'only the SIGTERM');
     assert.equal(r.how, 'unidentified');
   });
+  await check('endWindow on fakes: a pid no longer the wake.sh\'s child gets no SIGKILL (X2b); one that survives SIGKILL is "stuck" (X4); the wake.sh\'s exit is waited for and reported (X7)', () => {
+    const win = { pid: 77, wakePid: 76, command: 'x --resume y' };
+    let sent = [];
+    let r = endWindow(win, { graceMs: 200, wakeWaitMs: 0, kill: (p, sig) => sent.push(sig), alive: () => true, commandOf: () => 'x --resume y', childrenOf: () => [] });
+    assert.deepEqual(sent, ['SIGTERM']); assert.equal(r.how, 'unidentified', 'same command, but no longer the wake.sh\'s child');
+    sent = [];
+    r = endWindow(win, { graceMs: 200, wakeWaitMs: 0, kill: (p, sig) => sent.push(sig), alive: () => true, commandOf: () => 'x --resume y', childrenOf: () => [77] });
+    assert.deepEqual(sent, ['SIGTERM', 'SIGKILL']); assert.equal(r.how, 'stuck', 'alive after SIGKILL');
+    const gone = new Set();
+    r = endWindow(win, { graceMs: 500, wakeWaitMs: 500, kill: (p) => gone.add(p), alive: (p) => !gone.has(p) && p !== 76, commandOf: () => 'x --resume y', childrenOf: () => [77] });
+    assert.equal(r.how, 'term'); assert.equal(r.wakeExited, true, 'the wake.sh exited');
+    gone.clear();
+    r = endWindow(win, { graceMs: 500, wakeWaitMs: 300, kill: (p) => gone.add(p), alive: (p) => !gone.has(p), commandOf: () => 'x --resume y', childrenOf: () => [77] });
+    assert.equal(r.how, 'term'); assert.equal(r.wakeExited, false, 'the wake.sh still running after the wait');
+  });
+  await check('hermesClose says when the window was not ended (X6)', async () => {
+    const d = scratch('x6');
+    const { row } = await standInWake(d, SID);
+    const gw = await stand(GW_ARGS);
+    // the window is found (its real child), then, after a SIGTERM that is never delivered, it is no longer the wake.sh's child
+    let calls = 0;
+    const realChild = hermesWindow(row, SID).pid;
+    const r = hermesClose({ gatewayPid: gw.pid, row, sessionId: SID }, { kill: (p, sig) => { if (sig !== 'SIGTERM' || p === gw.pid) process.kill(p, sig); }, graceMs: 200, wakeWaitMs: 0, childrenOf: () => (calls++ ? [] : [realChild]) });
+    assert.equal(r.window?.how, 'unidentified');
+    assert.ok(r.notes.some((n) => /was not ended: unidentified/.test(n)), JSON.stringify(r.notes));
+  });
   await check('closing a hermes session logs what it ended, from the session\'s own registry row (Sonnet\'s survivor)', async () => {
     const d = scratch('closelog');
     const { row } = await standInWake(d, SID);

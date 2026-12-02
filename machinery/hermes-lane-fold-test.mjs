@@ -44,6 +44,7 @@ function hub({ hermesHome = true } = {}) {
   writeFileSync(bin, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HERMES_HOME/fakebin.log"\n'
     + 'if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi\n'
     + 'if [ "$1 $2" = "gateway stop" ]; then\n'
+    + '  if [ -f "$HERMES_HOME/.stopbroken" ]; then echo "something else went wrong" >&2; exit 2; fi\n'
     + '  if [ -f "$HERMES_HOME/.turnlive" ] && [ "$3" != "--yes" ]; then echo "✗ Refusing to stop the gateway: 1 live session(s) would be interrupted."; exit 1; fi\n'
     + '  [ "$3" = "--yes" ] && [ -f "$HERMES_HOME/.turnlive" ] && echo "interrupted the live turn" >> "$HERMES_HOME/interrupted.log"\n'
     + '  if [ -f "$HERMES_HOME/gateway.pid" ]; then kill "$(sed -n \'s/.*"pid": *\\([0-9]*\\).*/\\1/p\' "$HERMES_HOME/gateway.pid")" 2>/dev/null; rm -f "$HERMES_HOME/gateway.pid"; echo "✓ Stopped gateway"; fi\n'
@@ -160,6 +161,14 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   check('self-fold: with the gateway live, sleep.mjs returns at once (exit 0) and says the fold runs when this turn ends',
     r.status === 0 && Date.now() - t0 < 15_000 && /when this turn ends/.test(r.stdout + r.stderr), `${r.status} ${Date.now() - t0}ms ${(r.stdout + r.stderr).slice(-300)}`);
   check('self-fold: nothing is folded while the turn is live', foldRows(h).length === 0 && alive(h.gw.pid));
+  // the waiter is in its own session (detached), so Hermes's sweep of the turn's process group can't reach it (S9)
+  const pidFile = join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`);
+  const waiter = existsSync(pidFile) ? Number(readFileSync(pidFile, 'utf8').trim()) : NaN;
+  const pgid = (p) => Number(spawnSync('ps', ['-o', 'pgid=', '-p', String(p)], { encoding: 'utf8' }).stdout.trim());
+  check('self-fold: the waiter writes its pid file, and runs in its own process group (detached; S9)', waiter > 1 && pgid(waiter) === waiter && pgid(waiter) !== pgid(process.pid), { waiter, pg: pgid(waiter), mine: pgid(process.pid) });
+  // the ritual run again in the same turn: no second waiter, no second fold (Sonnet's #105 re-check, C)
+  const again = sleep(h, '--wait-turn-ms', '30000');
+  check('self-fold: run again while one waits, it says a fold is already waiting and starts nothing', again.status === 0 && new RegExp(`already waiting for this session \\(pid ${waiter}\\)`).test(again.stdout + again.stderr), (again.stdout + again.stderr).slice(-300));
   await pause(4000);
   check('self-fold: still nothing while the turn is live (the stop keeps refusing; never --yes)', foldRows(h).length === 0 && alive(h.gw.pid) && alive(h.win) && !existsSync(join(h.home, 'interrupted.log')),
     (existsSync(join(h.home, 'fakebin.log')) ? readFileSync(join(h.home, 'fakebin.log'), 'utf8') : '').split('\n').filter((l) => /gateway stop/.test(l)).length);
@@ -171,6 +180,8 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   check('self-fold: the gateway and the window were ended first', !alive(h.gw.pid) && !alive(h.win), { gw: alive(h.gw.pid), win: alive(h.win) });
   check('self-fold: the checkpoint written after sleep.mjs is the one in SOUL.md', /LARCH/.test(readFileSync(join(h.home, 'SOUL.md'), 'utf8')));
   check('self-fold: next-wake written', existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+  await pause(500);
+  check('self-fold: one fold for the two runs, and the pid file is gone once the waiter ends', foldRows(h).length === 1 && !existsSync(pidFile), { rows: foldRows(h).length, pidFile: existsSync(pidFile) });
   const log = existsSync(join(h.root, 'wakecycle', 'hermes-fold.solo.log')) ? readFileSync(join(h.root, 'wakecycle', 'hermes-fold.solo.log'), 'utf8') : '(no log)';
   check('self-fold: the background fold logs to wakecycle/hermes-fold.<lane>.log, naming the window it ended', /ended hermes window pid \d+/.test(log), log.slice(-400));
 }
@@ -179,8 +190,18 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   const r = sleep(h, '--wait-turn-ms', '3000');
   check('self-fold, the turn never ends: returns at once all the same', r.status === 0);
   const gaveUp = await until(() => existsSync(join(h.root, 'events.jsonl')) && /"kind":"trim-failed"/.test(readFileSync(join(h.root, 'events.jsonl'), 'utf8')), 15_000);
-  check('self-fold, the turn never ends: the background fold gives up loudly (trim-failed), folds nothing, and the gateway stays up',
-    gaveUp && foldRows(h).length === 0 && alive(h.gw.pid) && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+  check('self-fold, the turn never ends: the background fold gives up loudly (trim-failed with an alarm; S6), folds nothing, and the gateway stays up',
+    gaveUp && /"kind":"trim-failed"[^\n]*"alarm":true/.test(readFileSync(join(h.root, 'events.jsonl'), 'utf8')) && foldRows(h).length === 0 && alive(h.gw.pid) && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+}
+{
+  // a stop that fails for another reason than a live turn gives up at once, not at the deadline (S3)
+  const h = await liveHub({ window: false });
+  writeFileSync(join(h.home, '.stopbroken'), '');
+  const r = sleep(h, '--wait-turn-ms', '60000');
+  const t0 = Date.now();
+  const gaveUp = await until(() => existsSync(join(h.root, 'events.jsonl')) && /background hermes fold: gateway stop failed/.test(readFileSync(join(h.root, 'events.jsonl'), 'utf8')), 15_000);
+  check('self-fold, the stop fails for another reason: gives up at once with that reason, not after the wait bound', r.status === 0 && gaveUp && Date.now() - t0 < 15_000 && foldRows(h).length === 0,
+    existsSync(join(h.root, 'events.jsonl')) ? readFileSync(join(h.root, 'events.jsonl'), 'utf8').slice(-300) : 'no events');
 }
 {
   // gateway down (the orphan floor's path: nightshift ended the window and the gateway first): folds inline, as before,
