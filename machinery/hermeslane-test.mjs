@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -119,7 +119,7 @@ try {
     row(SID, {});
     writeFileSync(join(wc, 'lane.cc-1'), JSON.stringify({ lane: 'opus', pid: process.pid, provider: 'claude-code', at: '2026-12-01T11:00:00Z' }) + '\n');
     writeFileSync(join(wc, 'lane.broken'), '{not json');
-    assert.deepEqual(hermesLiveSessions(wc, homeOf), [{ pid: gw.pid, sessionId: SID, provider: 'hermes', at: Date.parse('2026-12-01T10:00:00Z'), lane: 'hx' }],
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [{ pid: gw.pid, sessionId: SID, provider: 'hermes', at: Date.parse('2026-12-01T10:00:00Z'), lane: 'hx', row: { lane: 'hx', pid: 4242, provider: 'hermes', at: '2026-12-01T10:00:00Z' } }],
       'the gateway\'s pid, not the row\'s wake.sh; the claude-code row and a broken row are ignored');
     assert.deepEqual(hermesLiveSessions(wc, () => null), [], 'a lane with no hermesHome');
     row('local-ended', { at: '2026-12-01T12:00:00Z' });
@@ -177,6 +177,66 @@ try {
     assert.equal(readFileSync(f, 'utf8'), '\nSleep bell: fold now.', 'the first is not replaced');
     const k = dropBellNote({ hermesHome: home, text: 'x', sessionKey: 'agent:main:local', now: 1235 });
     assert.equal(readFileSync(k, 'utf8').split('\n')[0], 'agent:main:local');
+  });
+  // The close (Sonnet's #105 read, blocking): stopping the gateway alone leaves the window's wake.sh waiting on its
+  // hermes, so the #98 guard reads the lane ALREADY AWAKE and refuses the next wake. A close ends the window too.
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const standInWake = async (d, sid) => {
+    // a stand-in wake.sh: waits on its hermes child (`<bin> --resume <sid>`), then goes on, as the real one does to
+    // close its Terminal window
+    const marker = join(d, 'went-on'), sh = join(d, 'wake.sh');
+    writeFileSync(sh, `"${process.execPath}" -e 'setTimeout(() => {}, 120000)' -- /x/hermes --resume ${sid}\necho went-on > "${marker}"\n`);
+    const w = spawn('sh', [sh], { stdio: 'ignore' }); procs.push(w);
+    await sleep(300);
+    return { w, marker, row: { lane: 'lark', pid: w.pid, provider: 'hermes', at: new Date().toISOString() } };
+  };
+  await check('the window a row holds open: its wake.sh\'s own child running `hermes --resume <this session>`, nothing else', async () => {
+    const d = scratch('window');
+    const { w, row } = await standInWake(d, SID);
+    const win = hermesWindow(row, SID);
+    assert.ok(win, 'the stand-in wake.sh\'s hermes child is found');
+    assert.equal(win.wakePid, w.pid);
+    assert.match(win.command, new RegExp(`--resume ${SID}`));
+    assert.equal(hermesWindow(row, 'local-' + 'ef'.repeat(32)), null, 'a child resuming another session is not this window');
+    assert.equal(hermesWindow({ ...row, pid: process.pid }, SID), null, 'a row whose pid is not a wake.sh has no window');
+    assert.equal(hermesWindow({ ...row, at: '2026-01-01T00:00:00Z' }, SID), null, 'a wake.sh younger than its row is another process (recycled pid)');
+  });
+  await check('the close ends the window and the gateway, each identified first; the wake.sh goes on past its hermes', async () => {
+    const d = scratch('close');
+    const { row, marker } = await standInWake(d, SID);
+    const win = hermesWindow(row, SID);
+    const gw = await stand(GW_ARGS);
+    const other = await stand(['/x/hermes', '--resume', 'local-' + 'ef'.repeat(32)]);
+    const r = hermesClose({ gatewayPid: gw.pid, row, sessionId: SID });
+    assert.equal(r.window?.pid, win.pid, 'the window\'s hermes is named in the answer');
+    assert.equal(r.gateway, gw.pid);
+    await sleep(600);
+    assert.equal(alive(win.pid), false, 'the window\'s hermes is stopped');
+    assert.equal(alive(gw.pid), false, 'the gateway is stopped');
+    assert.ok(existsSync(marker), 'wake.sh went on past its hermes (the real one then closes its window and its row goes dead)');
+    assert.equal(alive(other.pid), true, 'another session\'s hermes is never touched');
+  });
+  await check('the close never stops what it can\'t identify: a pid that isn\'t a gateway, a row with no window', async () => {
+    const d = scratch('noclose');
+    const notGw = await stand(['--some', 'other', 'program']);
+    const { row } = await standInWake(d, 'local-' + '12'.repeat(32));   // its child resumes another session
+    const r = hermesClose({ gatewayPid: notGw.pid, row, sessionId: SID });
+    assert.equal(r.gateway, null, 'not a gateway: not stopped');
+    assert.equal(r.window, null, 'no window of this session: nothing of it stopped');
+    await sleep(300);
+    assert.equal(alive(notGw.pid), true);
+    assert.equal(alive(hermesWindow(row, 'local-' + '12'.repeat(32)).pid), true, 'the other session\'s window still runs');
+    assert.ok(r.notes.length >= 2, 'each thing not stopped is said: ' + JSON.stringify(r.notes));
+  });
+  await check('live hermes sessions carry their registry row, so a close can find the window', async () => {
+    const home = scratch('rowcarry'); const wc = scratch('rowcarry-wc');
+    const gw = await stand(GW_ARGS);
+    record(home, { pid: gw.pid, start_time: recordedStart(gw.pid) });
+    stateDb(home, [{ id: SID, started: Date.now() / 1000 - 60, last: Date.now() / 1000 }]);
+    const reg = { lane: 'lark', pid: 4242, provider: 'hermes', at: new Date().toISOString() };
+    writeFileSync(join(wc, `lane.${SID}`), JSON.stringify(reg));
+    const [s] = hermesLiveSessions(wc, () => home);
+    assert.deepEqual(s.row, reg);
   });
 } finally {
   for (const p of procs) { try { p.kill(); } catch {} }
