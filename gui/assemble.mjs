@@ -485,17 +485,18 @@ export function assemble(cfg, io, range = '8h') {
         if (tier === 'soft' || !(dl + 30 * 60_000 < nowMs)) foldRequest = { phase: 'requested', deadline: laneEvents[iReq].deadline, ...(tier ? { tier } : {}) };
       }
       // The cycle ends with any word that the wake happened or won't
-      // (10/8: an already-awake left "waking fresh" on the card for hours) —
-      // EXCEPT an already-awake stamped about the folded session itself: the
-      // daemon reports it every tick while the old window idles toward its
-      // close, and that report is the cycle's normal middle, not its end
-      // (Ra, 12/1: the card read done eight minutes before the reopen).
+      // (10/8: an already-awake left "waking fresh" on the card for hours).
+      // already-awake ends it WHATEVER session it names: its one emit site
+      // (nightshift.mjs, the wake guard) deletes the pending refreshWake as
+      // it fires, so no reopen is coming and a card still narrating one
+      // would be the 12/1 bug's mirror (Sonnet's post-merge read of
+      // nightwatch#99: an identity filter here kept the cycle on the card
+      // three hours after the daemon had dropped the refresh).
       // A force on a disarmed lane whose window was already closed folds and
       // reopens nothing (refresh: false, nightwatch#22): no refresh to show.
       else if (done.refresh !== false) {
         const tail_ = after.slice(after.indexOf(done) + 1);
-        const ended = tail_.some((e) => ['wake-confirmed', 'wake-failed', 'stale-receipt'].includes(e.kind)
-          || (e.kind === 'already-awake' && !(e.session && done.session && e.session === done.session)));
+        const ended = tail_.some((e) => ['wake-confirmed', 'already-awake', 'wake-failed', 'stale-receipt'].includes(e.kind));
         if (!ended) {
           // Between the fold and the wake the machinery narrates itself:
           // panel-closed, then wake-launched/wake-exec (Ra, 12/1 — the card
