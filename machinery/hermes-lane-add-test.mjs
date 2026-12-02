@@ -114,7 +114,7 @@ try {
     assert.match(err ?? '', /hermes sessions import failed: boom/);
     assert.equal(cfg().lanes.wren, undefined);
   });
-  await check('refused up front: no telemetry answer, no fold target, a bad model id, adopting, or a hermes persona at init', () => {
+  await check('refused up front: no telemetry answer, a bad model id, adopting, or a hermes persona at init', () => {
     const { telemetry, ...noTel } = lark.lane;
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /lane\.telemetry must be true or false: Hermes asks whether to share anonymous usage metrics/);
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a3', model: 'not a model id' } }), cfgPath) ?? '', /lane\.model must be an OpenRouter model id/);
