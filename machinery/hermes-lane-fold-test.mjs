@@ -98,6 +98,17 @@ function sleep(h) {
     !/"trim-failed"/.test(events) && /"kind":"fold-prompt-stale"[^\n]*"alarm":true/.test(events), events.slice(-400));
   check('post-commit failure: next-wake is written (the wake refreshes the prompt again)', existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
   check('post-commit failure: stderr says what happened', /folded.*prompt/i.test(r.stderr), r.stderr.slice(-300));
+  check('post-commit failure: the row names the snapshot as its archive', rows[0]?.archived && existsSync(rows[0].archived) && rows[0].archived.endsWith('.db'), JSON.stringify(rows[0]));
+}
+{
+  // A refusal from hermesfold (here: no active user row) through the real sleep.mjs is a skipped fold: exit 1, a
+  // trim-failed event, no fold row, no next-wake (Sonnet's #97 S9).
+  const h = hub();
+  { const d = new DatabaseSync(join(h.home, 'state.db')); d.exec("update messages set role = 'assistant' where role = 'user'"); d.close(); }
+  const r = sleep(h);
+  const events = existsSync(join(h.root, 'events.jsonl')) ? readFileSync(join(h.root, 'events.jsonl'), 'utf8') : '';
+  check('a hermesfold refusal is a skipped fold: exit 1, trim-failed, no row, no next-wake',
+    r.status === 1 && /"kind":"trim-failed"/.test(events) && readFileSync(join(h.root, 'ladder', 'folds.jsonl'), 'utf8') === '' && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')), `${r.status} ${events.slice(-200)}`);
 }
 
 for (const r of roots) rmSync(r, { recursive: true, force: true });

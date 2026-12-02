@@ -252,6 +252,15 @@ if (process.getuid?.() !== 0) {
   check('H3: the old SOUL.md is not replaced, and no SOUL.md.tmp is left', readFileSync(join(h, 'SOUL.md'), 'utf8') === 'the old soul\n' && strayTmp(h).length === 0, String(strayTmp(h)));
 }
 
+// H4. The staging write fails (SOUL.md.tmp is in the way as a directory): refused before BEGIN, exit 2, nothing
+// folded and the snapshot removed (Sonnet's #97 N6).
+{
+  const h = home('h4');
+  mkdirSync(join(h, 'SOUL.md.tmp'));
+  const r = fold(h);
+  check('H4: a failing staging write is refused, exit 2, nothing folded, no snapshot', r.code === 2 && /stage/.test(r.stderr) && allActive(h) && archived(h).length === 0, `${r.code} ${r.stderr} ${archived(h)}`);
+}
+
 // I. A refusal after the snapshot exists removes it (and the staged SOUL.md.tmp): a lane that refuses every night
 // must not collect a copy of state.db per night (Sonnet's #97 ask 2).
 {
