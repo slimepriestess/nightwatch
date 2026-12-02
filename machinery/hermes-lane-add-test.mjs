@@ -6,7 +6,7 @@
 // hub or a real HERMES_HOME, and no model is called.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,6 +64,73 @@ try {
     for (const want of ["Make the agent's own Hermes home", 'Check that Hermes reads the config', 'Make their first session']) assert.ok(say.indexOf(want) < claim, `${want} before the claim`);
     assert.match(steps.find((s) => s.what === "the agent's own Hermes home").detail, /telemetry off, as answered/);
     assert.equal(cfg().lanes.lark, undefined, 'plan writes nothing');
+  });
+
+  // Where Add agent looks for Hermes: the lane's hermesBin, the hub's paths.hermesBin, the one beside node, the documented
+  // install (~/.local/hermes/venv/bin/hermes), then PATH. None there: refused at the plan, saying how to install it,
+  // before anything is made (it failed late before: a raw ENOENT at the read-back, an inert home left).
+  const planIn = (homeDir, lane) => execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), 'plan', spec({ ...lark, lane })], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...env(cfgPath), HOME: homeDir, PATH: '/usr/bin:/bin' } });
+  const diesIn = (homeDir, lane) => { try { planIn(homeDir, lane); return null; } catch (e) { return String(e.stderr ?? ''); } };
+  const { hermesBin: _given, ...unbinned } = lark.lane;
+  await check('no Hermes anywhere: refused at the plan, saying how to install it, and nothing is made', () => {
+    const bare = join(scratch, 'home-bare'); mkdirSync(bare, { recursive: true });
+    const err = diesIn(bare, { ...unbinned, id: 'nobin' });
+    assert.match(err ?? '', /Hermes isn't installed/);
+    assert.match(err ?? '', /~\/\.local\/hermes/);
+    assert.match(err ?? '', /docs\/SETUP\.md/);
+    assert.equal(existsSync(join(hub, 'hermes', 'nobin')), false);
+    assert.equal(cfg().lanes.nobin, undefined);
+  });
+  await check('a Hermes at the documented install (~/.local/hermes/venv/bin/hermes) is found with no hermesBin set', () => {
+    const h2 = join(scratch, 'home-installed'); const bin = join(h2, '.local', 'hermes', 'venv', 'bin', 'hermes');
+    mkdirSync(dirname(bin), { recursive: true }); copyFileSync(fake, bin); chmodSync(bin, 0o755);
+    const steps = JSON.parse(planIn(h2, { ...unbinned, id: 'found' })).steps;
+    assert.match(steps.find((x) => x.what === 'that Hermes reads the config').detail, new RegExp(`asks ${bin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} for each ruling`));
+  });
+  await check('Hermes\'s own installer\'s launcher (~/.local/bin/hermes) is found too, though the app\'s PATH lacks it', () => {
+    const h3 = join(scratch, 'home-official'); const bin = join(h3, '.local', 'bin', 'hermes');
+    mkdirSync(dirname(bin), { recursive: true }); copyFileSync(fake, bin); chmodSync(bin, 0o755);
+    const steps = JSON.parse(planIn(h3, { ...unbinned, id: 'official' })).steps;
+    assert.ok(steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${bin} for each ruling`));
+  });
+  await check('a file that is not executable is not Hermes: passed over, and with nothing else, refused before anything is made (Sonnet\'s #111 find)', () => {
+    const h4 = join(scratch, 'home-noexec'); const bin = join(h4, '.local', 'bin', 'hermes');
+    mkdirSync(dirname(bin), { recursive: true }); copyFileSync(fake, bin); chmodSync(bin, 0o644);
+    const err = diesIn(h4, { ...unbinned, id: 'noexec' });
+    assert.match(err ?? '', /Hermes isn't installed/);
+    assert.equal(existsSync(join(hub, 'hermes', 'noexec')), false);
+    const named = diesIn(h4, { ...lark.lane, id: 'noexec2', hermesBin: bin });
+    assert.match(named ?? '', /isn't executable/);
+  });
+  await check('the documented install wins over ~/.local/bin when both are there (the order SETUP states)', () => {
+    const h5 = join(scratch, 'home-both');
+    const pinned = join(h5, '.local', 'hermes', 'venv', 'bin', 'hermes'); const official = join(h5, '.local', 'bin', 'hermes');
+    for (const b of [pinned, official]) { mkdirSync(dirname(b), { recursive: true }); copyFileSync(fake, b); chmodSync(b, 0o755); }
+    const steps = JSON.parse(planIn(h5, { ...unbinned, id: 'both' })).steps;
+    assert.ok(steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${pinned} for each ruling`));
+  });
+  await check('the hub\'s paths.hermesBin is used when the agent names none, and a missing one is refused as the hub\'s', () => {
+    const hubBin = join(scratch, 'hub-bin', 'hermes'); mkdirSync(dirname(hubBin), { recursive: true }); copyFileSync(fake, hubBin); chmodSync(hubBin, 0o755);
+    const withHub = (binPath) => { const f = join(scratch, `cfg-hubbin-${Math.random().toString(36).slice(2)}.json`); const c = cfg(); c.paths = { ...(c.paths ?? {}), hermesBin: binPath }; writeFileSync(f, JSON.stringify(c)); return f; };
+    const run = (cfgFile) => execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), 'plan', spec({ ...lark, lane: { ...unbinned, id: 'hubbin' } })], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...env(cfgFile), HOME: join(scratch, 'home-bare'), PATH: '/usr/bin:/bin' } });
+    const steps = JSON.parse(run(withHub(hubBin))).steps;
+    assert.ok(steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${hubBin} for each ruling`));
+    let err = ''; try { run(withHub('/nowhere/hub-hermes')); } catch (e) { err = String(e.stderr ?? ''); }
+    assert.match(err, /\/nowhere\/hub-hermes \(the hub's paths\.hermesBin\) doesn't exist/);
+  });
+  await check('a named ~/ hermesBin is the person\'s home, and a hermes on PATH is the last place looked (Sonnet\'s #111 I2, I8)', () => {
+    const h6 = join(scratch, 'home-named'); const named = join(h6, 'tools', 'hermes');
+    mkdirSync(dirname(named), { recursive: true }); copyFileSync(fake, named); chmodSync(named, 0o755);
+    const steps = JSON.parse(planIn(h6, { ...lark.lane, id: 'named', hermesBin: '~/tools/hermes' })).steps;
+    assert.ok(steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${named} for each ruling`));
+    const pathDir = join(scratch, 'pathbin'); mkdirSync(pathDir, { recursive: true }); copyFileSync(fake, join(pathDir, 'hermes')); chmodSync(join(pathDir, 'hermes'), 0o755);
+    const out = execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), 'plan', spec({ ...lark, lane: { ...unbinned, id: 'onpath' } })], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...env(cfgPath), HOME: join(scratch, 'home-bare'), PATH: `${pathDir}:/usr/bin:/bin` } });
+    assert.ok(JSON.parse(out).steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${join(pathDir, 'hermes')} for each ruling`));
+  });
+  await check('a hermesBin that names nothing is refused at the plan, naming it (not quietly looked for elsewhere)', () => {
+    const err = diesIn(join(scratch, 'home-bare'), { ...lark.lane, id: 'badbin', hermesBin: '/nowhere/hermes' });
+    assert.match(err ?? '', /\/nowhere\/hermes/);
+    assert.match(err ?? '', /doesn't exist/);
   });
 
   nw('apply', spec(lark), cfgPath);
