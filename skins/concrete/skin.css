@@ -736,9 +736,10 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
 .nw-app[data-full="true"] .nw-lanes { align-self: stretch; align-items: stretch; min-width: 0; min-height: 0; overflow: auto; }
 .nw-app[data-full="true"] .nw-persona { flex: 1 1 0; width: auto; min-width: var(--nw-lane-w, 236px); display: grid; align-content: start;
   grid-template-columns: repeat(auto-fill, minmax(var(--nw-lane-w, 236px), 1fr)); }
-.nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane) { flex-grow: 2; }
-.nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane ~ .nw-lane) { flex-grow: 3; }
-.nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane ~ .nw-lane ~ .nw-lane) { flex-grow: 4; }
+/* (agents only: the Add agent slot is a .nw-lane too, and counted it made every persona one agent bigger) */
+.nw-app[data-full="true"] .nw-persona:has(> .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add)) { flex-grow: 2; }
+.nw-app[data-full="true"] .nw-persona:has(> .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add)) { flex-grow: 3; }
+.nw-app[data-full="true"] .nw-persona:has(> .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add)) { flex-grow: 4; }
 .nw-app[data-full="true"] .nw-persona > :is(:not(.nw-lane), .nw-add) { grid-column: 1 / -1; }
 /* The room no card uses is a backdrop in the skin's own material (--nw-full-backdrop; the sunk panel by default):
    Minimal stays one rectangle, its "sane" shape, and every other skin extends its own surface to the screen. */
