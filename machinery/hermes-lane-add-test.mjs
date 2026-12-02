@@ -39,7 +39,8 @@ for line in open(sys.argv[2]):
     if stack == path: out = v.strip().strip("\\"")
 print(out)' "$3" "$HERMES_HOME/config.yaml"
 fi
-if [ "$1 $2" = "sessions import" ]; then [ -f "$HERMES_HOME/.importfail" ] && { echo "boom" >&2; exit 1; }; echo "✓ Imported Claude Code session as 20261202_120000_ab12cd"; echo "  Continue it with:  hermes --resume 20261202_120000_ab12cd"; fi
+env | sort > "$HERMES_HOME/fakehermes.env"
+if [ "$1 $2" = "sessions import" ]; then [ -f "$HERMES_HOME/.importfail" ] && { echo "boom" >&2; exit 1; }; [ -f "$HERMES_HOME/.importsilent" ] && exit 0; echo "✓ Imported Claude Code session as 20261202_120000_ab12cd"; echo "  Continue it with:  hermes --resume 20261202_120000_ab12cd"; fi
 exit 0
 `);
 chmodSync(fake, 0o755);
@@ -79,7 +80,10 @@ try {
   await check('Hermes was asked to read every ruling back, and the first session was imported from the seed', () => {
     const log = readFileSync(join(home, 'fakehermes.log'), 'utf8');
     for (const [k] of HERMES_RULINGS) assert.ok(log.includes(`config get ${k}`), k);
-    assert.match(log, new RegExp(`sessions import --from claude ${join(home, 'nightwatch-first-session.jsonl')}\ngateway stop`), 'and the gateway the import started is stopped (RAN 12/02: `sessions import` starts one; it would idle 10 min)');
+    assert.match(log, new RegExp(`sessions import --from claude ${join(home, 'nightwatch-first-session.jsonl')}\nsessions rename 20261202_120000_ab12cd lark \\(Nightwatch\\)\ngateway stop`), 'then titled as the lane\'s (not "Imported from Claude Code: …"), and the gateway the import started is stopped (RAN 12/02: `sessions import` starts one; it would idle 10 min)');
+    const env = readFileSync(join(home, 'fakehermes.env'), 'utf8').split('\n').filter(Boolean).map((l) => l.split('=')[0]);
+    assert.ok(!env.includes('WEFT_NW_NO_ACTIVATE') && !env.includes('WEFT_CONFIG'), 'hermes is not handed nightwatch\'s own environment: ' + env.join(','));
+    assert.ok(env.includes('HERMES_HOME') && env.includes('PATH') && env.includes('HOME'));
   });
   await check('the checkpoint section tells a hermes agent its bells come through the plugin, with no watcher to arm (the 12/02 real-window first wake reasoned about one)', () => {
     const cp = readFileSync(join(hub, 'checkpoint.md'), 'utf8');
@@ -108,6 +112,12 @@ try {
     assert.equal(cfg().lanes.busy, undefined);
     assert.ok(!existsSync(join(hub, 'wakecycle', 'next-wake.busy.json')));
   });
+  await check('an import that names no session stops Add agent before the claim (N7)', () => {
+    const h4 = join(scratch, 'h4'); mkdirSync(h4, { recursive: true }); writeFileSync(join(h4, '.importsilent'), '');
+    const err = dies('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'silent', hermesHome: h4 } }), cfgPath);
+    assert.match(err ?? '', /hermes sessions import named no session/);
+    assert.equal(cfg().lanes.silent, undefined);
+  });
   await check('an import that fails stops Add agent before the claim', () => {
     const h2 = join(scratch, 'h2'); mkdirSync(h2, { recursive: true }); writeFileSync(join(h2, '.importfail'), '');
     const err = dies('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'wren', hermesHome: h2 } }), cfgPath);
@@ -127,7 +137,10 @@ try {
     const said = (m) => JSON.parse(nw('plan', spec({ op: 'lane-add', lane: { ...auto, id: 'auto', model: m } }), cfgPath)).steps.find((x) => x.verb === 'Add').detail;
     assert.match(said('deepseek/deepseek-v4.1-flash-1017'), /, 82k \(half of the model's 163,840-token window, at most 250k\)/);
     assert.match(said('big/one'), /, 250k \(half of the model's 2,000,000-token window, at most 250k\)/);
-    assert.match(said('unknown/model'), /, 32k \(the model's window is unknown: half of Hermes's 64k floor\)/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...auto, id: 'auto', model: 'deepseek/deepseek-v4.1-flsh-1017' } }), cfgPath) ?? '', /deepseek\/deepseek-v4\.1-flsh-1017 isn't on OpenRouter's model list/, 'a typo is refused, not given 32k');
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'auto', model: 'deepseek/deepseek-v4.1-flsh-1017' } }), cfgPath) ?? '', /isn't on OpenRouter's model list/, 'with a target typed too');
+    const offline = (m) => JSON.parse(execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), 'plan', spec({ op: 'lane-add', lane: { ...auto, id: 'auto', model: m } })], { encoding: 'utf8', env: { ...env(cfgPath), WEFT_NW_MODEL_LIST: join(scratch, 'no-such-list.json') } })).steps.find((x) => x.verb === 'Add').detail;
+    assert.match(offline('unknown/model'), /, 32k \(the model's window is unknown: half of Hermes's 64k floor\)/, 'the list unreachable: unknown, not refused');
     nw('apply', spec({ op: 'lane-add', lane: { ...auto, id: 'auto' } }), cfgPath);
     assert.equal(cfg().lanes.auto.targetTokens, 81920);
   });
@@ -140,9 +153,11 @@ try {
     assert.throws(() => hermesConfigYaml({ model: 'a/b' }), /telemetry/);
   });
   await check('the seed is two Claude Code lines that pretend nothing; the import\'s id is read from Hermes\'s own line', () => {
+    // one user row, the machine's: an assistant row would show on the resumed screen as the agent's own line
+    // (Sonnet's #107 read); RAN 12/02: a one-row seed imports, and its resume takes no turn by itself
     const lines = seedTranscript({ lane: 'lark' }).trim().split('\n').map((l) => JSON.parse(l));
-    assert.deepEqual(lines.map((l) => l.type), ['user', 'assistant']);
-    assert.match(lines[0].message.content, /Nothing has happened yet/);
+    assert.deepEqual(lines.map((l) => l.type), ['user']);
+    assert.match(lines[0].message.content, /^\[nightwatch\] .*Nothing has happened yet/);
     assert.equal(parseImportedId('✓ Imported Claude Code session as 20261202_112847_bf73ab\n  Continue it with: …'), '20261202_112847_bf73ab');
     assert.equal(parseImportedId('nothing imported'), null);
     assert.equal(parseImportedId('Imported Claude Code session as $(rm -rf ~)'), null, 'a strange id is refused');
