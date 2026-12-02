@@ -176,7 +176,8 @@ if [ -z "${WEFT_WAKE_DOUBLE_OK:-}" ]; then
   if ! python3 - "$STATE_DIR" "$LANE" "$WEFT_PROVIDER" <<'DOUBLEEOF'
 import json, os, subprocess, sys
 wc, lane = sys.argv[1], sys.argv[2]
-runtime = 'codex' if sys.argv[3] == 'codex' else 'claude'
+# A hermes lane's registry pid is the wake.sh that waits on hermes (no SessionStart hook to name hermes's own).
+runtime = {'codex': 'codex', 'hermes': 'wake.sh'}.get(sys.argv[3], 'claude')
 for f in os.listdir(wc):
     if not f.startswith('lane.'): continue
     try:
