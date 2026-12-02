@@ -102,6 +102,14 @@ if [ "$WEFT_PROVIDER" = hermes ]; then
     echo "WAKE FAILED: hermes lane $LANE has no hermesHome or hermesBin"
     exit 7
   fi
+  # A first wake starts `hermes chat`, which names its own session; with no id to register, the nightshift can't
+  # confirm the wake and would relaunch it (5 minutes, up to 3 times): three new sessions. Until Add agent creates a
+  # hermes lane's session itself (leg 4), a hermes first wake is refused.
+  if python3 -c "import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get('firstWake') else 1)" "$NEXT" 2>/dev/null; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE REFUSED for $LANE: a first wake of a hermes lane has no session id to register (Add agent creates it, leg 4) — not waking" >> "$WEFT_LOG"
+    echo "WAKE REFUSED: hermes lane $LANE — a first wake comes with Add agent (leg 4)"
+    exit 7
+  fi
   for RULING in auth.adopt_external_logins=false nous.guest=false compression.enabled=false curator.enabled=false \
                 auxiliary.background_review.enabled=false model.provider=openrouter; do
     KEY="${RULING%%=*}"; WANT="${RULING#*=}"
@@ -360,8 +368,16 @@ elif [ "$WEFT_PROVIDER" = hermes ]; then
       exit 7
     fi
     set -- --resume "$SID"
-  else
-    set -- chat
+  fi
+  # Register the session before launching it: Hermes has no SessionStart hook here, and the nightshift confirms a
+  # wake by a lane.<id> entry written after the launch. The pid is this script's: it waits on hermes (below), so it
+  # lives exactly as long as the session.
+  if ! printf '{"lane":"%s","pid":%d,"provider":"hermes","at":"%s"}\n' "$LANE" "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$STATE_DIR/lane.$SID.tmp.$$" \
+     || ! mv -f "$STATE_DIR/lane.$SID.tmp.$$" "$STATE_DIR/lane.$SID"; then
+    rm -f "$STATE_DIR/lane.$SID.tmp.$$" 2>/dev/null
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: couldn't register $SID in $STATE_DIR — the nightshift couldn't confirm the wake" >> "$WEFT_LOG"
+    echo "WAKE FAILED: hermes lane $LANE — couldn't register the session"
+    exit 7
   fi
 else
   set -- --append-system-prompt-file "$HEAD" --system-prompt-snapshot off
