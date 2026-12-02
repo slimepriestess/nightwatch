@@ -207,6 +207,17 @@ const strayTmp = (h) => readdirSync(h).filter((f) => f.endsWith('.tmp'));
   check('H2: no SOUL.md.tmp left behind', strayTmp(h).length === 0, String(strayTmp(h)));
 }
 
+// H3. A post-commit step failing BEFORE the rename (the old SOUL.md can't be read for its copy): exit 3, the old
+// SOUL.md is left as it was (not replaced unkept), and the staged checkpoint is cleaned up. Skipped as root.
+if (process.getuid?.() !== 0) {
+  const h = home('h3');
+  chmodSync(join(h, 'SOUL.md'), 0o000);
+  const r = fold(h);
+  chmodSync(join(h, 'SOUL.md'), 0o644);
+  check('H3: exit 3 with the failure named', r.code === 3 && /EACCES|permission/i.test(r.report?.postCommitFailed ?? ''), `${r.code} ${JSON.stringify(r.report)}`);
+  check('H3: the old SOUL.md is not replaced, and no SOUL.md.tmp is left', readFileSync(join(h, 'SOUL.md'), 'utf8') === 'the old soul\n' && strayTmp(h).length === 0, String(strayTmp(h)));
+}
+
 // I. A refusal after the snapshot exists removes it (and the staged SOUL.md.tmp): a lane that refuses every night
 // must not collect a copy of state.db per night (Sonnet's #97 ask 2).
 {
