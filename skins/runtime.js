@@ -108,9 +108,9 @@
           body: `${lane} will be belled at their sleep time and woken at their wake time, starting tonight.` },
     // The midday cycle's switch (Ra, 10/12), beside the bell.
     'toggle-midday': (lane, btn) => btn?.getAttribute('aria-pressed') === 'true'
-      ? { title: `Turn off ${lane}'s midday cycle?`, verb: 'Turn off', icon: 'cycle',
+      ? { title: `Turn off ${lane}'s context cycle?`, verb: 'Turn off', icon: 'cycle',
           body: `${lane} won't be asked to fold during the day. They fold only at their nightly bell, however full their window gets.` }
-      : { title: `Turn on ${lane}'s midday cycle?`, verb: 'Turn on', icon: 'cycle',
+      : { title: `Turn on ${lane}'s context cycle?`, verb: 'Turn on', icon: 'cycle',
           body: `When ${lane}'s context reaches 85% of their window, they're asked to fold at their own seam and reopen right away. At 95%, the fold happens within ten minutes.` },
     sleep: (lane) => ({ title: `Put ${lane} to sleep?`, verb: 'Sleep agent', icon: 'moon',
       body: `Sends ${lane} the same note the 02:00 bell sends: write the day's rung, then fold. They finish the step they're on first, so nothing is cut off mid-thought.` }),

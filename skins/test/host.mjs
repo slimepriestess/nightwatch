@@ -70,10 +70,18 @@ const MD = '.nw-app > .nw-lanes .nw-lane[data-lane="opus"] [data-action="toggle-
 await ev('window.__calls=[]; window.__data=[]');
 await check('midday switch reads off', `document.querySelector('${MD}').getAttribute('aria-pressed')`, 'false');
 await click(MD);
-await check('midday switch asks first', `document.querySelector('.nw-app > .nw-confirm [data-part="title"]').textContent.trim()`, "Turn on opus's midday cycle?");
+await check('midday switch asks first', `document.querySelector('.nw-app > .nw-confirm [data-part="title"]').textContent.trim()`, "Turn on opus's context cycle?");
 await check('nothing acted before yes (midday)', 'window.__calls', []);
 await click('.nw-app > .nw-confirm [data-part="yes"]'); await sleep(200);
 await check('midday switch acts with the agent and on: true', '[window.__calls, window.__data.at(-1)]', [[['toggle-midday', 'opus']], { on: true }]);
+// The off side of the same dialog (12/01): the fixture is static, so set the
+// switch pressed and ask again; the title must name the context cycle too.
+await ev(`document.querySelector('${MD}').setAttribute('aria-pressed','true')`);
+await click(MD);
+await check('midday switch off-side asks with the new words', `document.querySelector('.nw-app > .nw-confirm [data-part="title"]').textContent.trim()`, "Turn off opus's context cycle?");
+await click('.nw-app > .nw-confirm [data-part="no"]'); await sleep(100);
+await check('cancel acted nothing (off side)', 'window.__calls', [['toggle-midday', 'opus']]);
+await ev(`document.querySelector('${MD}').setAttribute('aria-pressed','false')`);
 const L = '.nw-app > .nw-lanes .nw-lane[data-lane="scout"]';
 await ev('window.__calls=[]');
 await click(`${L} [data-action="lane-settings"]`);

@@ -429,7 +429,7 @@ function middayNote(lane, sessionId, midday) {
   const level = `the ${lane} lane's context is at ${Math.round(midday.pct * 100)}% of its window`;
   const urgent = midday.tier === 'urgent';
   return (
-    `[nightshift] ${urgent ? 'URGENT midday bell' : 'Midday bell'}: ${level}. ` +
+    `[nightshift] ${urgent ? 'URGENT context bell' : 'Context bell'}: ${level}. ` +
     (urgent
       ? `Fold within ${midday.deadlineMin} minutes: if no fold has happened by then, the nightshift closes this window, folds it, and opens a fresh one, which writes the rung. `
       : `There's no deadline: finish what you're doing and fold at your next seam. `) +
