@@ -24,6 +24,7 @@ const FAKE = join(root, 'fake-hermes');
 writeFileSync(FAKE, `#!/bin/sh
 printf '%s\\n' "$*" >> "$HERMES_HOME/fakebin.log"
 if [ "$1 $2" = "gateway stop" ] && [ ! -f "$HERMES_HOME/.stuck" ]; then rm -f "$HERMES_HOME/gateway.pid" "$HERMES_HOME/gateway.sock"; fi
+if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi
 exit 0
 `);
 chmodSync(FAKE, 0o755);
@@ -169,6 +170,60 @@ const allActive = (h) => rows(h).every((r) => r.active === 1 && r.compacted === 
   other.exec('ROLLBACK'); other.close();
   check('G: a busy store is refused', r.code === 2 && /busy|lock/i.test(r.stderr), `${r.code} ${r.stderr}`);
   check('G: nothing half-applied and no refresh', allActive(h) && !fake(h).some((l) => /refresh-prompts/.test(l)));
+}
+
+// The archive directory's files, and any staged SOUL.md.tmp left in the home.
+const archived = (h) => (existsSync(join(h, 'archive')) ? readdirSync(join(h, 'archive')) : []);
+const strayTmp = (h) => readdirSync(h).filter((f) => f.endsWith('.tmp'));
+
+// A3. The fold keeps a copy of the SOUL.md it replaces, beside the snapshot (the first fold must not lose a
+// hand-written one for good).
+{
+  const h = home('a3');
+  const r = fold(h);
+  const copy = archived(h).find((f) => f.endsWith('.SOUL.md'));
+  check('A3: the replaced SOUL.md is kept in the archive', r.code === 0 && copy && readFileSync(join(h, 'archive', copy), 'utf8') === 'the old soul\n', `${r.code} ${archived(h)}`);
+}
+
+// H. SOUL.md is not a regular file: refused before anything is stopped or written (it was an uncaught EISDIR
+// after COMMIT, Sonnet's #97 ask 1).
+{
+  const h = home('h');
+  rmSync(join(h, 'SOUL.md')); mkdirSync(join(h, 'SOUL.md'));
+  const r = fold(h);
+  check('H: a SOUL.md that is a directory is refused, exit 2', r.code === 2 && /SOUL\.md/.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('H: nothing folded, the gateway not stopped, nothing left behind', allActive(h) && !fake(h).some((l) => /gateway stop/.test(l)) && archived(h).length === 0 && strayTmp(h).length === 0, `${fake(h)} ${archived(h)} ${strayTmp(h)}`);
+}
+
+// H2. A failure after COMMIT (refresh-prompts here) is exit 3: the rows ARE folded, so the report is still printed
+// for sleep.mjs to record, with the failure named, and nothing is left staged.
+{
+  const h = home('h2');
+  writeFileSync(join(h, '.refreshfail'), '');
+  const r = fold(h);
+  check('H2: a post-commit failure exits 3, not 1 or 2', r.code === 3, `${r.code} ${r.stderr}`);
+  check('H2: the report is printed and names the failure', r.report?.inPlace === true && /refresh/.test(r.report?.postCommitFailed ?? ''), JSON.stringify(r.report));
+  check('H2: the rows are folded and SOUL.md holds the checkpoint', rows(h).some((x) => x.active === 0) && readFileSync(join(h, 'SOUL.md'), 'utf8').includes('SPRUCE'));
+  check('H2: no SOUL.md.tmp left behind', strayTmp(h).length === 0, String(strayTmp(h)));
+}
+
+// I. A refusal after the snapshot exists removes it (and the staged SOUL.md.tmp): a lane that refuses every night
+// must not collect a copy of state.db per night (Sonnet's #97 ask 2).
+{
+  const h = home('i');
+  { const d = new DatabaseSync(join(h, 'state.db')); d.exec("update messages set role = 'assistant' where role = 'user'"); d.close(); }
+  const r = fold(h);
+  check('I: no user row is refused, exit 2', r.code === 2, `${r.code} ${r.stderr}`);
+  check('I: the snapshot and the staged SOUL.md are gone', archived(h).length === 0 && strayTmp(h).length === 0, `${archived(h)} ${strayTmp(h)}`);
+  check('I: SOUL.md is untouched', readFileSync(join(h, 'SOUL.md'), 'utf8') === 'the old soul\n');
+}
+{
+  const h = home('i2');
+  const other = new DatabaseSync(join(h, 'state.db'));
+  other.exec('BEGIN IMMEDIATE');
+  const r = fold(h);
+  other.exec('ROLLBACK'); other.close();
+  check('I2: a busy store leaves no snapshot and no staged SOUL.md', r.code === 2 && archived(h).length === 0 && strayTmp(h).length === 0, `${r.code} ${archived(h)} ${strayTmp(h)}`);
 }
 
 rmSync(root, { recursive: true, force: true });
