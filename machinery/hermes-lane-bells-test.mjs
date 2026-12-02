@@ -36,7 +36,7 @@ function envOf(root, cfgFile) {
   return e;
 }
 /** A scratch hub with one hermes lane, lark. `quietMs`: the session row's age of last activity (null: no row). */
-async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null } = {}) {
+async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null, window = false } = {}) {
   const root = scratch('hub');
   for (const d of ['wakecycle', 'ladder', 'projects', 'hermes-home', 'spool']) mkdirSync(join(root, d), { recursive: true });
   const home = join(root, 'hermes-home');
@@ -60,8 +60,17 @@ async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0,
     const t = new Date(Date.now() - nextWakeAgeMs); utimesSync(nw, t, t);
   }
   const wc = get('paths.wakecycle');
-  // the registry row wake.sh writes: its own pid (a wake.sh, here long gone), provider hermes
-  writeFileSync(join(wc, `lane.${SID}`), JSON.stringify({ lane: 'lark', pid: 999999, provider: 'hermes', at: new Date().toISOString() }) + '\n');
+  // the registry row wake.sh writes: its own pid, provider hermes. Without `window` that wake.sh is long gone; with it,
+  // a stand-in wake.sh waits on its hermes child (`/x/hermes --resume <SID>`), as the real one does.
+  let wakePid = 999999, winPid = null;
+  if (window) {
+    const sh = join(root, 'wake.sh');
+    writeFileSync(sh, `"${process.execPath}" -e 'setTimeout(() => {}, 120000)' -- /x/hermes --resume ${SID}\n`);
+    const w = spawn('sh', [sh], { stdio: 'ignore' }); procs.push(w); await sleep(300);
+    wakePid = w.pid;
+    winPid = Number(spawnSync('pgrep', ['-P', String(w.pid)], { encoding: 'utf8' }).stdout.trim());
+  }
+  writeFileSync(join(wc, `lane.${SID}`), JSON.stringify({ lane: 'lark', pid: wakePid, provider: 'hermes', at: new Date().toISOString() }) + '\n');
   let gw = null;
   if (live) {
     gw = await gateway();
@@ -73,7 +82,7 @@ async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0,
     db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?, ?)').run(SID, 'local', Date.now() / 1000 - 3600, null, (Date.now() - quietMs) / 1000);
     db.close();
   }
-  return { root, cfgFile, home, gw, log: get('paths.nightshiftLog'), events: get('paths.events') };
+  return { root, cfgFile, home, gw, wakePid, winPid, log: get('paths.nightshiftLog'), events: get('paths.events') };
 }
 const nightshift = (h, ...args) => spawnSync(process.execPath, [join(MACHINERY, 'nightshift.mjs'), ...args], { env: envOf(h.root, h.cfgFile), encoding: 'utf8', timeout: 60_000 });
 const spoolNotes = (h) => { const d = join(h.home, 'nightwatch-spool'); return existsSync(d) ? readdirSync(d) : []; };
@@ -145,6 +154,25 @@ try {
       if (want) assert.match(r.stdout, new RegExp(`close panel pid ${h.gw.pid}\\b`), 'the gateway\'s pid, not the registry\'s wake.sh');
     });
   }
+  await check('the close ends the window too: WOULD end the wake.sh\'s hermes (identified) and then its gateway', async () => {
+    const h = await hub({ quietMs: 30 * 60_000, state: { belledAt: T - 5 * 60_000, belledSession: SID }, nextWakeAgeMs: 60_000, window: true });
+    assert.ok(h.winPid > 1, 'the stand-in window is running');
+    const r = nightshift(h, '--preflight');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, new RegExp(`WOULD end hermes window pid ${h.winPid} \\(wake\\.sh ${h.wakePid}'s hermes --resume local-cd…\\)`), decisions(r));
+    assert.match(r.stdout, new RegExp(`close panel pid ${h.gw.pid}\\b`), 'and the gateway, as before');
+  });
+  await check('the close with no window to end says so (a wake.sh long gone), and still stops only the gateway', async () => {
+    const h = await hub({ quietMs: 30 * 60_000, state: { belledAt: T - 5 * 60_000, belledSession: SID }, nextWakeAgeMs: 60_000 });
+    const r = nightshift(h, '--preflight');
+    assert.match(r.stdout, /WOULD find no hermes window to end for local-cd… \(the row's pid 999999 is not a running wake\.sh/, decisions(r));
+  });
+  await check('the orphan floor ends the window too before it folds', async () => {
+    const h = await hub({ quietMs: 30 * 60_000, state: { belledAt: T - 30 * 60_000, belledSession: SID }, nextWakeAgeMs: 2 * 3600_000, window: true });
+    const r = nightshift(h, '--preflight');
+    assert.match(r.stdout, new RegExp(`WOULD end hermes window pid ${h.winPid} `), decisions(r));
+    assert.match(r.stdout, /WOULD orphan-fold lark/);
+  });
   for (const [what, quiet, want] of [['belled, never folded, quiet 30 minutes: WOULD orphan-fold', 30 * 60_000, true], ['belled, still active: no orphan fold', 0, false], ['belled, no session row: no orphan fold', null, false]]) {
     await check(`the orphan floor: ${what}`, async () => {
       const h = await hub({ quietMs: quiet, state: { belledAt: T - 30 * 60_000, belledSession: SID }, nextWakeAgeMs: 2 * 3600_000 });
