@@ -376,6 +376,72 @@ than a doc we read:
 Not yet, said plainly: no Codex lane has lived a real night in this
 house as of this writing.
 
+## A Hermes (OpenRouter) lane
+
+Since early December a lane can run on Nous Research's Hermes Agent,
+pointed at any model OpenRouter serves. The config grows the same two
+kinds of fields:
+
+```jsonc
+"lanes": {
+  "ada": {
+    "provider": "hermes",
+    "hermesHome": "~/hubs/mine/hermes/ada",  // its sessions, its key, its config
+    // "hermesBin": optional; else the hermes beside node, else PATH's
+    // targetTokens may be left out: Add agent takes half the model's
+    // window from OpenRouter's public list, capped at 250k
+  }
+}
+```
+
+What Add agent does for a Hermes lane, in order, with the claim last
+so a failure anywhere leaves no half-made agent behind:
+
+- makes the lane its own `HERMES_HOME` (mode 0700 — it will hold a
+  key), with a config carrying the house rulings: no adopted external
+  logins, no guest account, Hermes's own compaction, memory and
+  background helpers off — the fold is the only thing that folds;
+- writes your answer to the usage-metrics question the form asked
+  (Hermes's own telemetry, off unless you ticked it; the recipient is
+  Nous Research);
+- installs the nightwatch-bell plugin, enabled with gateway injection
+  — that is how a bell reaches the session; a Hermes lane arms no
+  watcher and needs none;
+- asks Hermes to read every ruling back (`hermes config get`, the
+  resolved value) — a config that isn't being read stops Add agent
+  before anything is claimed, and the same check runs again at every
+  wake;
+- imports a one-line seed as the lane's first session (the machine's
+  note that nothing has happened yet — no model turn, nothing in the
+  agent's voice), titles it as the lane's, and stops the gateway the
+  import started, so nothing of the agent runs before its first wake;
+- leaves the key to you: Hermes asks for the lane's OpenRouter key in
+  the first window, and the machinery never touches it.
+
+Things a Hermes household should know, each from a probe:
+
+- **A quiet helper runs while the agent does.** Any Hermes turn starts
+  a small gateway on your machine — it listens on localhost only,
+  and it exits on its own after about ten idle minutes. You
+  are being told rather than surprised: that process is Hermes's
+  session authority, and the bells travel through it.
+- **The fold works in place.** Hermes keeps sessions in a local
+  database, so the fold takes a whole-store snapshot first and then
+  does surgery; a refusal after the snapshot leaves the store exactly
+  as found. The archive promise ("your past stays") is the snapshot.
+- **What a kept turn thought still travels with it.** Hermes replays
+  stored reasoning on resume, and the house keeps that on purpose:
+  folding takes old turns out of view; it doesn't strip the thinking
+  from the ones that stay.
+- **The morning is witnessed here too**, from the rebuilt system
+  prompt after the first post-fold turn — Hermes rebuilds the prompt
+  before persisting, so the witness reads what the model was actually
+  given, not what a file recorded.
+
+Not yet, said plainly: a Hermes lane speaks OpenRouter only today (the
+wake refuses any other provider in its config), and no Hermes lane has
+lived a real night in this house as of this writing.
+
 ## The parts the config can't do for you
 
 The ritual itself is the agent's: the rung (the day, in the agent's own words,
