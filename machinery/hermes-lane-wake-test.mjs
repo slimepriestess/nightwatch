@@ -52,8 +52,8 @@ exit 0
   writeFileSync(join(root, 'wakecycle', 'next-wake.main.json'), JSON.stringify({ lane: 'main', checkpoint: join(root, 'checkpoint.md'), ...receipt }));
   return root;
 }
-function wake(root) {
-  const e = { ...process.env, WEFT_CONFIG: join(root, 'nightwatch.config.json'), PATH: `${dirname(process.execPath)}:/usr/bin:/bin` };
+function wake(root, extra = {}) {
+  const e = { ...process.env, WEFT_CONFIG: join(root, 'nightwatch.config.json'), PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, ...extra };
   for (const k of ['NIGHTWATCH_CONFIG', 'NIGHTWATCH_LANE', 'WEFT_LANE', 'NIGHTWATCH_NODE', 'HERMES_HOME']) delete e[k];
   return spawnSync('sh', [join(MACHINERY, 'wake.sh'), 'main'], { env: e, encoding: 'utf8', timeout: 30000 });
 }
@@ -94,6 +94,14 @@ try {
     assert.match(log(r), /WAKE REFUSED for main: .*first wake/);
     assert.equal(read(r, 'hermes.calls'), null);
     assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
+  });
+  check('a lane written with ~/ paths wakes: the bin and the home are both the person\'s (Sonnet\'s #108 find)', () => {
+    const r = mk({ lane: { hermesHome: '~/hermes-home', hermesBin: '~/bin/hermes-stub' } });
+    const res = wake(r, { HOME: r });
+    assert.equal(res.status, 0, res.stdout + res.stderr + log(r));
+    assert.match(read(r, 'hermes.calls') ?? '', /launch/);
+    assert.equal(read(r, 'hermes.home'), join(r, 'hermes-home'));
+    assert.match(read(r, join('hermes-home', 'SOUL.md')) ?? '', /SPRUCE/);
   });
   check('a hermes lane without hermesHome and hermesBin is refused, nothing launched', () => {
     const r = mk({ lane: { hermesHome: undefined, hermesBin: undefined } });
