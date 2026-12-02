@@ -155,16 +155,39 @@ export function hermesWindow(row, sessionId, { childrenOf = psChildren, commandO
   return null;
 }
 
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const waitGone = (pid, ms, alive) => { const end = Date.now() + ms; while (alive(pid)) { if (Date.now() >= end) return false; pause(200); } return true; };
+
+/** End a window hermesWindow identified: {pid, wakePid, how, ms, wakeExited}. SIGTERM, then up to `graceMs` for the
+ *  graceful exit; then SIGKILL, only to the same process (same command, still the wake.sh's child). Hermes's CLI
+ *  answers SIGTERM by arming an exit watchdog that os._exit(0)s after 2x HERMES_EXIT_WATCHDOG_S (60 s by default) when
+ *  its graceful unwind wedges, which it does for an idle client (Sonnet's #105 re-check, RAN on a real client: ~60 s,
+ *  three runs). A window left up that long keeps its wake.sh alive, so a refresh wake in that minute would meet the #98
+ *  guard; the SIGKILL reaches the same end state as Hermes's watchdog, sooner. Then up to `wakeWaitMs` for the wake.sh
+ *  itself to go on and exit (it is never signalled). how: 'term' | 'kill' | 'unidentified' (changed during the grace,
+ *  so left alone) | 'stuck' (survived SIGKILL). */
+export function endWindow(win, { graceMs = 15_000, wakeWaitMs = 5_000, kill = (pid, sig) => process.kill(pid, sig), alive = isAlive, commandOf = psCommand, childrenOf = psChildren } = {}) {
+  const t0 = Date.now();
+  kill(win.pid, 'SIGTERM');
+  let how = 'term';
+  if (!waitGone(win.pid, graceMs, alive)) {
+    if (commandOf(win.pid) !== win.command || !childrenOf(win.wakePid).includes(win.pid)) how = 'unidentified';
+    else { kill(win.pid, 'SIGKILL'); how = waitGone(win.pid, 2_000, alive) ? 'kill' : 'stuck'; }
+  }
+  const wakeExited = how === 'unidentified' ? false : waitGone(win.wakePid, wakeWaitMs, alive);
+  return { pid: win.pid, wakePid: win.wakePid, how, ms: Date.now() - t0, wakeExited };
+}
+
 /** Close a hermes lane's session: its window first (so nothing is left to start a new gateway when typed into), then
  *  its gateway, each SIGTERMed only once identified. {window, gateway, notes}: what was stopped (window {pid, wakePid}
  *  or null; the gateway's pid or null) and a sentence for each thing that wasn't. */
-export function hermesClose({ gatewayPid, row, sessionId }, { kill = (pid) => process.kill(pid, 'SIGTERM'), commandOf = psCommand, ...deps } = {}) {
+export function hermesClose({ gatewayPid, row, sessionId }, { kill = (pid, sig = 'SIGTERM') => process.kill(pid, sig), commandOf = psCommand, ...deps } = {}) {
   const notes = [];
   let window = null, gateway = null;
   const win = hermesWindow(row, sessionId, { commandOf, ...deps });
   if (!win) notes.push(`no window to end: the row's pid ${row?.pid ?? '?'} is not a running wake.sh with a hermes resuming ${String(sessionId).slice(0, 8)}…`);
   else {
-    try { kill(win.pid); window = { pid: win.pid, wakePid: win.wakePid }; }
+    try { window = endWindow(win, { kill, commandOf, ...deps }); if (window.how === 'unidentified' || window.how === 'stuck') notes.push(`the window's hermes ${win.pid} was not ended: ${window.how}`); }
     catch (e) { notes.push(`the window's hermes ${win.pid} couldn't be stopped: ${e.message}`); }
   }
   const pid = Number(gatewayPid);
@@ -174,6 +197,17 @@ export function hermesClose({ gatewayPid, row, sessionId }, { kill = (pid) => pr
     catch (e) { notes.push(`the gateway ${pid} couldn't be stopped: ${e.message}`); }
   }
   return { window, gateway, notes };
+}
+
+/** closeHermes for nightshift: hermesClose on a live session (its gateway pid, and its own registry row for the
+ *  window), each outcome said through `log`. */
+export function closeHermesSession(session, { log = () => {}, ...deps } = {}) {
+  const r = hermesClose({ gatewayPid: session.pid, row: session.row, sessionId: session.sessionId }, deps);
+  const sid8 = String(session.sessionId).slice(0, 8);
+  if (r.window && r.window.how !== 'unidentified') log(`ended hermes window pid ${r.window.pid} (wake.sh ${r.window.wakePid}'s hermes --resume ${sid8}…; ${r.window.how} after ${(r.window.ms / 1000).toFixed(1)} s${r.window.wakeExited ? '' : ', its wake.sh not yet exited'})`);
+  if (r.gateway) log(`stopped hermes gateway pid ${r.gateway} (session ${sid8}…)`);
+  for (const n of r.notes) log(`hermes close for ${sid8}…: ${n}`);
+  return r;
 }
 
 /** End a live session: SIGTERM its pid, or for a hermes session `closeHermesSession(session)` (its window and its

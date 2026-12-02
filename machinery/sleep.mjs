@@ -24,7 +24,7 @@ import { archiveTranscript, archiveRollout, catchUpArchive } from './archive.mjs
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findRollout } from './codexlane.mjs';
-import { hermesGateway, hermesWindow } from './hermeslane.mjs';
+import { hermesGateway, hermesWindow, endWindow } from './hermeslane.mjs';
 // Code finds code beside ITSELF (the machinery dir), never in the hub's
 // state dir — the pointer-model split (rehearsal finding 5, 10/7).
 const MACHINERY_DIR = dirname(fileURLToPath(import.meta.url));
@@ -343,7 +343,7 @@ if (HERMES && DETACHED) {
   const win = hermesWindow(row, sessionId);
   if (!win) say(`no window to end (the row's pid ${row?.pid ?? '?'} is not a running wake.sh with a hermes resuming ${sessionId.slice(0, 8)}…)`);
   else {
-    try { process.kill(win.pid, 'SIGTERM'); say(`ended hermes window pid ${win.pid} (wake.sh ${win.wakePid}'s hermes --resume ${sessionId.slice(0, 8)}…)`); }
+    try { const w = endWindow(win); say(`ended hermes window pid ${win.pid} (wake.sh ${win.wakePid}'s hermes --resume ${sessionId.slice(0, 8)}…; ${w.how} after ${(w.ms / 1000).toFixed(1)} s${w.wakeExited ? '' : ', its wake.sh not yet exited'})`); }
     catch (e) { say(`the window's hermes ${win.pid} couldn't be stopped: ${e.message}`); }
   }
 }

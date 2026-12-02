@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
-import { dropBellNote, hermesBellPlan, hermesClose, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
+import { dropBellNote, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -269,14 +269,7 @@ const hermesHomeOf = (lane) => CFG.lanes?.[lane]?.hermesHome ?? null;
 // Closing a hermes session ends its window as well as its gateway (Sonnet's #105 read): the gateway alone leaves the
 // window's wake.sh waiting on its hermes, and the #98 guard then refuses the next wake as ALREADY AWAKE. Each is
 // identified before its SIGTERM (hermesClose); what isn't stopped is said in the log.
-function closeHermes(session) {
-  const r = hermesClose({ gatewayPid: session.pid, row: session.row, sessionId: session.sessionId });
-  const sid8 = session.sessionId.slice(0, 8);
-  if (r.window) log(`ended hermes window pid ${r.window.pid} (wake.sh ${r.window.wakePid}'s hermes --resume ${sid8}…)`);
-  if (r.gateway) log(`stopped hermes gateway pid ${r.gateway} (session ${sid8}…)`);
-  for (const n of r.notes) log(`hermes close for ${sid8}…: ${n}`);
-  return r;
-}
+const closeHermes = (session) => closeHermesSession(session, { log });
 // What a preflight says it would end for a hermes session's window (read only).
 function hermesWindowLine(session) {
   const sid8 = session.sessionId.slice(0, 8);
