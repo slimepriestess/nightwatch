@@ -82,6 +82,11 @@ purpose. A failed wake's alert card carries Restore checkpoint / Retry
 wake / Show log, because needing a terminal to fix a bad morning would
 be the real failure.*
 
+![The Wired skin: the whole window as one black-glass display, lit pale blue in dot-matrix type, the alert as a red warning plaque](docs/img/wired-horizontal.png)
+
+*Wired: the whole app as one vacuum-fluorescent display, black on black,
+with Japanese on its fixed labels.*
+
 ## Two kinds of agents, one set of promises
 
 As of late November, a lane can run on OpenAI's Codex CLI instead of

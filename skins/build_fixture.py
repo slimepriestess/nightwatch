@@ -175,17 +175,27 @@ STATE_WORD = {
 }
 STAGE_TIP = {
     "cycling": "Midday fold: folding at their own seam, then reopening right away",
+    "finishing": "Folded; the window closes once the session goes quiet",
+    "closed": "Window closed; reopening next",
+    "launching": "Reopening: the fresh window is launching",
     "refreshing": "Closed, folding, and reopening now",
     "rung": "Rung written; the fold is next",
 }
-STAGE_WORD = {"cycling": "Cycling", "refreshing": "Reopening", "rung": "Rung's in"}
+STAGE_WORD = {"cycling": "Cycling", "finishing": "Finishing", "closed": "Closed",
+              "launching": "Reopening", "refreshing": "Reopening", "rung": "Rung's in"}
 def stage(L):
+    # Twin of emitter.mjs stage() since the fold-tempo change (Ra, 12/1):
+    # the cycle walks finishing -> closed -> launching off the phase.
     fr = L.get("foldRequest") or {}
     alive = L["state"] in ("awake", "belled", "folding")
-    if fr.get("tier") and (alive or fr.get("phase") == "refreshing"):
-        return "cycling"
+    if fr.get("phase") == "launching":
+        return "launching"
+    if fr.get("phase") == "closed":
+        return "closed"
     if fr.get("phase") == "refreshing":
-        return "refreshing"
+        return "finishing" if fr.get("tier") else "refreshing"
+    if fr.get("tier") and alive:
+        return "cycling"
     if L["state"] == "belled" and L.get("rungWritten"):
         return "rung"
     return None
@@ -287,8 +297,16 @@ def fold_request(L):
         lead = "Midday fold" if fr.get("tier") else "Bell rung"
         return (f'<li data-part="fold-request" data-phase="requested" data-tip="{what}: if {esc(lane_name(L))} hasn\'t folded by then, they\'re folded anyway">{icon("fold")}'
                 f'<span>{lead} · forcing in </span><time data-part="countdown" datetime="{esc(fr["deadline"])}">{mins}m</time></li>')
-    return (f'<li data-part="fold-request" data-phase="refreshing" data-tip="{what}: folded; the window closes and a fresh one opens">{icon("fold")}'
-            f'<span>Folded{" (forced)" if fr.get("forced") else ""} · waking fresh</span></li>')
+    phase_row = {
+        "refreshing": ("Folded · finishing up", "folded; the window closes once the session goes quiet"),
+        "closed": ("Closed · reopening", "window closed; the fresh one launches next"),
+        "launching": ("Reopening now", "the fresh window is launching"),
+    }
+    row, tip = phase_row.get(fr.get("phase"), phase_row["refreshing"])
+    if fr.get("forced"):
+        row = row.replace("Folded", "Folded (forced)")
+    return (f'<li data-part="fold-request" data-phase="{esc(fr.get("phase") or "refreshing")}" data-tip="{what}: {tip}">{icon("fold")}'
+            f'<span>{row}</span></li>')
 
 # Plan usage on the persona card (Ra, 11/19): one bar per window the plan
 # reports (5-hour, weekly, a spend limit, or any window Claude Code adds
@@ -381,7 +399,7 @@ def persona_groups():
         # The persona card (Ra, 10/7): a header (badge, name, the caret that folds
         # the card's own body) and a body: one light per agent, a show/hide-agents
         # button and the persona's settings. Hidden agents leave the card standing.
-        dots = "".join(f'<li data-lane="{esc(L["id"])}" data-state="{L["state"]}"' + (f' data-activity="{L["activity"]}"' if L.get("activity") else "")
+        dots = "".join(f'<li data-lane="{esc(L["id"])}" data-state="{L["state"]}"' + (f' data-stage="{stage(L)}"' if stage(L) else "") + (f' data-activity="{L["activity"]}"' if L.get("activity") else "")
                        + f' data-tip="{esc(lane_name(L))}: {L["state"]}' + (f' · {L["activity"]}' if L.get("activity") else "") + '"></li>' for L in lanes)
         nm = esc(p["name"])
         out += (f'<section class="nw-persona" data-persona="{esc(p["id"])}"' + (f' data-hub="{esc(p["hub"])}"' if p.get("hub") else "") + f' data-state="{pstate}" data-open="true" aria-label="{nm}">'
@@ -913,7 +931,7 @@ def settings_panel(p, lanes_of):
 
 # The skin selector is part of the view menu (contract v0.8): one radio per
 # installed skin, titled from its manifest. The runtime swaps the stylesheet.
-SKIN_ORDER = ["minimal", "glass", "amber", "metal", "wacky", "steampunk", "concrete"]
+SKIN_ORDER = ["minimal", "glass", "amber", "metal", "wacky", "steampunk", "concrete", "wired"]
 
 def skins_installed():
     found = []

@@ -484,13 +484,28 @@ export function assemble(cfg, io, range = '8h') {
       if (!done) {
         if (tier === 'soft' || !(dl + 30 * 60_000 < nowMs)) foldRequest = { phase: 'requested', deadline: laneEvents[iReq].deadline, ...(tier ? { tier } : {}) };
       }
-      // Refreshing ends with any word that the wake happened or won't
+      // The cycle ends with any word that the wake happened or won't
       // (10/8: an already-awake left "waking fresh" on the card for hours).
+      // already-awake ends it WHATEVER session it names: its one emit site
+      // (nightshift.mjs, the wake guard) deletes the pending refreshWake as
+      // it fires, so no reopen is coming and a card still narrating one
+      // would be the 12/1 bug's mirror (Sonnet's post-merge read of
+      // nightwatch#99: an identity filter here kept the cycle on the card
+      // three hours after the daemon had dropped the refresh).
       // A force on a disarmed lane whose window was already closed folds and
       // reopens nothing (refresh: false, nightwatch#22): no refresh to show.
-      else if (done.refresh !== false && !after.slice(after.indexOf(done) + 1).some((e) => ['wake-confirmed', 'already-awake', 'wake-failed', 'stale-receipt'].includes(e.kind))) {
-        foldRequest = { phase: 'refreshing', forced: done.kind === 'fold-forced', ...(laneEvents[iReq].tier ? { tier: laneEvents[iReq].tier } : {}) };
-        refreshFoldedSid = done.session;
+      else if (done.refresh !== false) {
+        const tail_ = after.slice(after.indexOf(done) + 1);
+        const ended = tail_.some((e) => ['wake-confirmed', 'already-awake', 'wake-failed', 'stale-receipt'].includes(e.kind));
+        if (!ended) {
+          // Between the fold and the wake the machinery narrates itself:
+          // panel-closed, then wake-launched/wake-exec (Ra, 12/1 — the card
+          // now walks the same phases the keeper watches).
+          const phase = tail_.some((e) => e.kind === 'wake-launched' || e.kind === 'wake-exec') ? 'launching'
+            : tail_.some((e) => e.kind === 'panel-closed') ? 'closed' : 'refreshing';
+          foldRequest = { phase, forced: done.kind === 'fold-forced', ...(laneEvents[iReq].tier ? { tier: laneEvents[iReq].tier } : {}) };
+          refreshFoldedSid = done.session;
+        }
       }
     }
     // The full contract vocabulary (v0.9.1): an alive lane is awake (or
@@ -501,8 +516,11 @@ export function assemble(cfg, io, range = '8h') {
     if (alive && last?.kind === 'bell-rung') state = 'belled';
     // Folded but its window still open: the close comes once the session goes
     // quiet (Ra, 10/9: after the fold the card went back to plain awake, and
-    // nothing showed where the agent was in the cycle).
-    if (alive && last?.kind === 'folded') state = 'folding';
+    // nothing showed where the agent was in the cycle). fold-request-met and
+    // fold-forced land moments after folded and used to knock the state back
+    // to plain awake for the whole quiet-wait (Ra, 12/1: blue dot at 2m23s of
+    // a 10m24s cycle); they mean the same thing the fold does here.
+    if (alive && ['folded', 'fold-request-met', 'fold-forced'].includes(last?.kind)) state = 'folding';
     // Rung written (Ra, 10/12): belled, and a rung for this lane has landed
     // in the ladder since the bell, so the fold is next. Rungs are named
     // <date>-<lane>.md, with -2, -3 for a second that day.
