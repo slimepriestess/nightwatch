@@ -816,6 +816,13 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
    its "Schedule and health check…" entry here. Skins that hide persona cards (Moonlamp, Brassworks) keep it. */
 .nw-head [data-part="settings-entry"] { display: none; }
 
+/* ---- fold tempo (Ra, 12/1): a lane mid-cycle keeps the cycle's color from
+   bell to fresh window — the dot stays purple through the close and the
+   relaunch instead of dropping to sleeping grey mid-cycle. data-stage rides
+   the card and the persona dot for every phase of a fold request. ---- */
+.nw-lane[data-stage] { --state: var(--nw-folding); }
+[data-part="persona-agents"] li[data-stage] { --state: var(--nw-folding); }
+
 /* ---- steampunk ---- */
 /* ================= Brassworks ================= */
 body { color: var(--nw-ink); font-size: 12px; }
@@ -1297,10 +1304,3 @@ body { color: var(--nw-ink); font-size: 12px; }
   box-shadow: 0 0 6px color-mix(in srgb, var(--meter) 60%, transparent); }
 [data-part="persona-card"] :is([data-part="usage-window"] [data-part="bar"], [data-part="throughput"] svg:not(.nw-icon)) {
   box-shadow: inset 0 1px 3px rgb(0 0 0 / .7), 0 0 0 1px var(--bw-brass-lo), 0 0 0 2px rgb(255 228 200 / .1); }
-
-/* ---- fold tempo (Ra, 12/1): a lane mid-cycle keeps the cycle's color from
-   bell to fresh window — the dot stays purple through the close and the
-   relaunch instead of dropping to sleeping grey mid-cycle. data-stage rides
-   the card and the persona dot for every phase of a fold request. ---- */
-.nw-lane[data-stage] { --state: var(--nw-folding); }
-[data-part="persona-agents"] li[data-stage] { --state: var(--nw-folding); }
