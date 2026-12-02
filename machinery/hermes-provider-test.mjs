@@ -43,6 +43,14 @@ check('rowTokens: 5 chars weigh 4 + 2', rowTokens({ role: 'user', content: 'abcd
   const c1 = chooseCut(eq, w - 1);
   check('chooseCut: one token under, the user row no longer fits and the overshoot names it', c1.overshoot?.estTokens === w, JSON.stringify(c1));
 }
+{
+  // Two turns weighing exactly the target: both kept. (With one turn the overshoot fallback re-picks the same row,
+  // so only a second user row shows whether equality fits.)
+  const two = [1, 2, 3, 4].map((i) => ({ id: i, role: i % 2 ? 'user' : 'assistant', content: 'z'.repeat(16), active: 1 }));
+  const w2 = two.map(rowTokens).reduce((a, b) => a + b, 0);
+  const c2 = chooseCut(two, w2);
+  check('chooseCut: two turns weighing exactly the target are both kept', c2.archived === 0 && c2.kept === 4, JSON.stringify(c2));
+}
 
 // tailProblems: the Responses-API form of a call id, and tool_calls that won't parse (Sonnet's #97 P10, P14).
 check('tailProblems: a call carrying call_id (not id) is matched by its result',
