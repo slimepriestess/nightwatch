@@ -268,9 +268,9 @@ try {
   });
   await check('no SIGKILL to a pid that is no longer the window (its command changed during the grace)', () => {
     const sent = [];
-    let n = 0;
+    // endWindow reads the command once, after the grace: by then this pid runs something else
     const deps = { graceMs: 300, wakeWaitMs: 0, kill: (p, sig) => sent.push(sig), alive: () => true,
-      commandOf: () => (n++ ? 'something else' : 'x --resume y'), childrenOf: () => [77] };
+      commandOf: () => 'something else', childrenOf: () => [77] };
     const r = endWindow({ pid: 77, wakePid: 76, command: 'x --resume y' }, deps);
     assert.deepEqual(sent, ['SIGTERM'], 'only the SIGTERM');
     assert.equal(r.how, 'unidentified');
