@@ -387,7 +387,9 @@ kinds of fields:
   "ada": {
     "provider": "hermes",
     "hermesHome": "~/hubs/mine/hermes/ada",  // its sessions, its key, its config
-    // "hermesBin": optional; else the hermes beside node, else PATH's
+    "hermesBin": "~/.local/bin/hermes",       // the hermes this lane runs — a
+    // hand-written lane needs BOTH named (sleep and wake refuse without them);
+    // Add agent resolves the bin for you and writes it here
     // targetTokens may be left out: Add agent takes half the model's
     // window from OpenRouter's public list, capped at 250k
   }
@@ -395,7 +397,9 @@ kinds of fields:
 ```
 
 What Add agent does for a Hermes lane, in order, with the claim last
-so a failure anywhere leaves no half-made agent behind:
+so a failure anywhere leaves no claimed agent behind (an inert home
+folder, and possibly an imported session inside it, can remain —
+deleting the folder forgets them):
 
 - makes the lane its own `HERMES_HOME` (mode 0700 — it will hold a
   key), with a config carrying the house rulings: no adopted external
@@ -421,8 +425,9 @@ so a failure anywhere leaves no half-made agent behind:
 Things a Hermes household should know, each from a probe:
 
 - **A quiet helper runs while the agent does.** Any Hermes turn starts
-  a small gateway on your machine — it listens on localhost only,
-  and it exits on its own after about ten idle minutes. You
+  a small gateway on your machine — it listens on 127.0.0.1 only
+  (measured with lsof, not read from a doc), and it exits on its own
+  after about ten idle minutes once no window or client is attached. You
   are being told rather than surprised: that process is Hermes's
   session authority, and the bells travel through it.
 - **The fold works in place.** Hermes keeps sessions in a local
@@ -430,7 +435,8 @@ Things a Hermes household should know, each from a probe:
   does surgery; a refusal after the snapshot leaves the store exactly
   as found. The archive promise ("your past stays") is the snapshot.
 - **What a kept turn thought still travels with it.** Hermes replays
-  stored reasoning on resume, and the house keeps that on purpose:
+  stored reasoning on resume on the chat-completions route (the one
+  these lanes speak), and the house keeps that on purpose:
   folding takes old turns out of view; it doesn't strip the thinking
   from the ones that stay.
 - **The morning is witnessed here too**, from the rebuilt system

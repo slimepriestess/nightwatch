@@ -135,19 +135,21 @@ open-weights door. Same custom, probe first — and Hermes was different
 about almost everything:
 
 - **The gateway is the session's authority, not the CLI.** Any turn
-  starts a small local helper (localhost-only; it exits after about
-  ten idle minutes), and the fold is the house's first *in-place* one:
+  starts a small local helper (it listens on 127.0.0.1 only — measured,
+  not assumed — and exits after about ten idle minutes once nothing is
+  attached to it), and the fold is the house's first *in-place* one:
   a whole-store snapshot is taken first, and any refusal after the
   snapshot leaves the store exactly as it was.
 - **What a kept turn thought still travels with it.** Hermes replays
-  stored reasoning on resume, and the house keeps it that way on a
-  ruling: the trace-protection that makes Claude folds drop reasoning
+  stored reasoning on resume (on the chat-completions route, the one
+  these lanes speak), and the house keeps it that way on a ruling: the trace-protection that makes Claude folds drop reasoning
   is an Anthropic factor, not an open-weights one. Folding takes old
   turns out of view; it doesn't lobotomize the ones that stay.
-- **The witness reads the rebuilt prompt, not the stored one.** Hermes
-  rebuilds a session's system prompt before persisting a turn, so the
-  morning check reads what the model was actually given — the same
-  recorded-versus-received gap as Codex, caught at a different joint.
+- **The witness reads the stored prompt after Hermes rebuilds it.**
+  Hermes rebuilds a session's system prompt before persisting a turn,
+  so the store's copy after the first post-fold turn IS what the model
+  was given — the same recorded-versus-received gap as Codex, closed
+  at a different joint.
 - **Bells arrive through a plugin inside the gateway** — there is no
   background shell to arm a watcher in, and none is needed.
 
