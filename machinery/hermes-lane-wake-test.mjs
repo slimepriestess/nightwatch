@@ -20,6 +20,7 @@ function check(name, fn) {
 const GOOD = {
   'auth.adopt_external_logins': 'false', 'nous.guest': 'false', 'compression.enabled': 'false',
   'curator.enabled': 'false', 'auxiliary.background_review.enabled': 'false', 'model.provider': 'openrouter',
+  'context_file_max_chars': '100000',
 };
 
 function hub({ receipt = { sessionId: SID }, lane = {}, cfg = GOOD } = {}) {
@@ -110,6 +111,22 @@ try {
       assert.doesNotMatch(read(r, 'hermes.calls') ?? '', /launch|refresh/);
       assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
     } finally { p.kill(); }
+  });
+  check('a head longer than context_file_max_chars refuses the wake before SOUL.md is touched (P3: it would be cut in its middle)', () => {
+    const r = mk({ cfg: { ...GOOD, context_file_max_chars: '40' } });
+    writeFileSync(join(r, 'hermes-home', 'SOUL.md'), 'yesterday\n');
+    const res = wake(r);
+    assert.equal(res.status, 7, res.stdout + res.stderr);
+    assert.match(log(r), /WAKE REFUSED for main: .*context_file_max_chars/);
+    assert.equal(read(r, 'hermes-home/SOUL.md'), 'yesterday\n');
+    assert.doesNotMatch(read(r, 'hermes.calls') ?? '', /launch|refresh/);
+  });
+  check('an unset or unreadable context_file_max_chars refuses the wake', () => {
+    const cfg = { ...GOOD }; delete cfg.context_file_max_chars;
+    const r = mk({ cfg });
+    const res = wake(r);
+    assert.equal(res.status, 7, res.stdout + res.stderr);
+    assert.match(log(r), /context_file_max_chars/);
   });
 } finally {
   for (const r of roots) rmSync(r, { recursive: true, force: true });
