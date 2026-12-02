@@ -19,7 +19,7 @@ const psCommand = (pid) => { try { return execFileSync('ps', ['-p', String(pid),
 const isAlive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 /** The process's start in Hermes's own units, or null: /proc's field 22 on Linux; epoch centiseconds from ps elsewhere
  *  (to the second, so a match allows the record's sub-second remainder). */
-function startOf(pid, platform = process.platform) {
+export function startOf(pid, platform = process.platform) {
   if (platform === 'linux') {
     try {
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');

@@ -1,0 +1,125 @@
+// A Hermes lane's liveness, quiet and bell note (anima_dev/nightwatch_hermes_lane_plan.md, leg 3): hermeslane.mjs on
+// its own. No hermes runs: a live gateway is a stand-in process whose command line reads like Hermes's
+// (`… -m hermes_cli.main gateway run …`), checked through the REAL ps (macOS) or /proc (Linux), and the session's
+// row is a scratch state.db with the columns Hermes writes.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+
+let pass = 0, fail = 0;
+async function check(name, fn) {
+  try { await fn(); pass++; console.log(`  ✓ ${name}`); }
+  catch (e) { fail++; console.log(`  ✗ ${name}\n    ${e.message}`); }
+}
+const procs = [], roots = [];
+const scratch = (tag) => { const d = mkdtempSync(join(tmpdir(), `nw-hermes-lane-${tag}-`)); roots.push(d); return d; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// a process whose command line reads like a Hermes gateway's (or like anything else, by `args`)
+const stand = async (args) => {
+  const p = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', '--', ...args], { stdio: 'ignore' });
+  procs.push(p); await sleep(150); return p;
+};
+const GW_ARGS = ['-m', 'hermes_cli.main', '--profile', 'default', 'gateway', 'run', '--quiet', '--idle-exit'];
+// Hermes's start_time for a pid, in its own units: /proc ticks on Linux; epoch centiseconds (ps's second plus a
+// sub-second remainder, as Hermes records it) elsewhere
+const recordedStart = (pid, extraCs = 37) => { const s = startOf(pid); return 'ticks' in s ? s.ticks : Math.floor(s.epochMs / 10) + extraCs; };
+const record = (home, fields, name = 'gateway.pid') =>
+  writeFileSync(join(home, name), JSON.stringify({ kind: 'hermes-gateway', argv: ['x', 'gateway', 'run'], pidns: null, hermes_home: home, ...fields }));
+const SID = 'local-' + 'ab'.repeat(32);
+const stateDb = (home, rows) => {
+  const db = new DatabaseSync(join(home, 'state.db'));
+  db.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, started_at REAL, ended_at REAL, last_activity_at REAL)');
+  const ins = db.prepare('INSERT INTO sessions (id, source, started_at, ended_at, last_activity_at) VALUES (?, ?, ?, ?, ?)');
+  for (const r of rows) ins.run(r.id, 'local', r.started, r.ended ?? null, r.last ?? null);
+  db.close();
+};
+
+try {
+  await check('a Hermes gateway is known by its command line, both launch forms, and nothing else', () => {
+    assert.equal(isHermesGateway('/opt/homebrew/…/Python -m hermes_cli.main --profile default gateway run --quiet --idle-exit'), true);
+    assert.equal(isHermesGateway('/x/python /x/src/hermes_cli/main.py gateway run --quiet --idle-exit'), true);
+    assert.equal(isHermesGateway('/x/python -m hermes_cli.main chat'), false, 'the chat client is not the gateway');
+    assert.equal(isHermesGateway('/x/python -m hermes_cli.main gateway status'), false);
+    assert.equal(isHermesGateway('/usr/bin/osascript -l JavaScript -e … hermes_cli.main gateway run'), true, 'the wrapper names it too; the start check tells them apart');
+    assert.equal(isHermesGateway(''), false);
+  });
+
+  await check('a start matches its record: equal ticks on Linux; on macOS the record falls in ps\'s second', () => {
+    assert.equal(startMatches(5000, { ticks: 5000 }), true);
+    assert.equal(startMatches(5001, { ticks: 5000 }), false);
+    assert.equal(startMatches(179619206048, { epochMs: 1796192060000 }), true, 'the 12/01 RAN pair');
+    assert.equal(startMatches(179619206048, { epochMs: 1796192058000 }), false, 'two seconds older: another process');
+    assert.equal(startMatches(179619206048, { epochMs: 1796192063000 }), false, 'three seconds younger: another process');
+    assert.equal(startMatches(NaN, { epochMs: 1 }), false);
+    assert.equal(startMatches(1, null), false);
+  });
+
+  await check('the lane\'s gateway: a live Hermes gateway that started when its record says and serves this home', async () => {
+    const home = scratch('live'), gw = await stand(GW_ARGS);
+    record(home, { pid: gw.pid, start_time: recordedStart(gw.pid) });
+    assert.deepEqual(hermesGateway(home), { pid: gw.pid, startTime: recordedStart(gw.pid) });
+  });
+
+  await check('no gateway: no record, a dead pid, a live pid that isn\'t a gateway, a recycled pid, another home', async () => {
+    const empty = scratch('none');
+    assert.equal(hermesGateway(empty), null, 'no record');
+    assert.equal(hermesGateway(null), null, 'no home');
+    const dead = scratch('dead'); const p = await stand(GW_ARGS); const start = recordedStart(p.pid); p.kill(); await sleep(200);
+    record(dead, { pid: p.pid, start_time: start });
+    assert.equal(hermesGateway(dead), null, 'the gateway has exited');
+    const other = scratch('other'); const o = await stand(['-m', 'hermes_cli.main', 'chat']);
+    record(other, { pid: o.pid, start_time: recordedStart(o.pid) });
+    assert.equal(hermesGateway(other), null, 'a live process that is not a gateway');
+    const recycled = scratch('recycled'); const g = await stand(GW_ARGS);
+    record(recycled, { pid: g.pid, start_time: recordedStart(g.pid) - ('ticks' in startOf(g.pid) ? 1 : 500) });
+    assert.equal(hermesGateway(recycled), null, 'the pid now runs a gateway that started at another time');
+    const elsewhere = scratch('elsewhere'), mine = scratch('mine'); const e = await stand(GW_ARGS);
+    record(mine, { pid: e.pid, start_time: recordedStart(e.pid), hermes_home: elsewhere });
+    assert.equal(hermesGateway(mine), null, 'a gateway that serves another home');
+    const init = scratch('pid1'); record(init, { pid: 1, start_time: 1 });
+    assert.equal(hermesGateway(init, { alive: () => true, commandOf: () => 'python -m hermes_cli.main gateway run', started: () => ({ ticks: 1, epochMs: 10 }) }), null, 'pid 1 is never a lane\'s gateway');
+  });
+
+  await check('a stale gateway.pid falls through to gateway.lock, as Hermes\'s own lookup does', async () => {
+    const home = scratch('lock'), gw = await stand(GW_ARGS);
+    record(home, { pid: 999999, start_time: 1 });
+    record(home, { pid: gw.pid, start_time: recordedStart(gw.pid) }, 'gateway.lock');
+    assert.equal(hermesGateway(home)?.pid, gw.pid);
+  });
+
+  await check('quiet: from the session\'s last_activity_at; unknown (null), never quiet, when it can\'t be read', () => {
+    const home = scratch('quiet'), now = 1_800_000_000_000;
+    stateDb(home, [{ id: SID, started: now / 1000 - 900, last: now / 1000 - 300 }, { id: 'local-new', started: now / 1000 - 40 }]);
+    assert.equal(hermesQuietMs(home, SID, now), 300_000);
+    assert.equal(hermesQuietMs(home, 'local-new', now), 40_000, 'no activity yet: quiet since it started');
+    assert.equal(hermesQuietMs(home, 'local-missing', now), null, 'a session the store does not hold');
+    assert.equal(hermesQuietMs(scratch('nodb'), SID, now), null, 'no state.db');
+    assert.equal(hermesQuietMs(null, SID, now), null);
+    assert.equal(hermesSessionRow(home, SID).endedAt, null);
+  });
+
+  await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome', () => {
+    assert.deepEqual(hermesBellPlan({ hermesHome: '/h', gateway: { pid: 5 } }), { act: 'drop' });
+    assert.deepEqual(hermesBellPlan({ hermesHome: '/h', gateway: null }), { act: 'skip', why: 'no live gateway' });
+    assert.deepEqual(hermesBellPlan({ hermesHome: null, gateway: { pid: 5 } }), { act: 'fail', why: 'no hermesHome' });
+  });
+
+  await check('a bell note lands whole in the spool, under a name the plugin\'s *.txt glob takes, and nothing else', () => {
+    const home = scratch('drop');
+    const f = dropBellNote({ hermesHome: home, text: 'Sleep bell: fold now.', now: 1234 });
+    assert.equal(f, join(home, BELL_SPOOL, '1234-bell.txt'));
+    assert.equal(readFileSync(f, 'utf8'), '\nSleep bell: fold now.', 'first line the session key (empty), then the text');
+    assert.deepEqual(readdirSync(join(home, BELL_SPOOL)), ['1234-bell.txt'], 'no temporary file left behind');
+    const k = dropBellNote({ hermesHome: home, text: 'x', sessionKey: 'agent:main:local', now: 1235 });
+    assert.equal(readFileSync(k, 'utf8').split('\n')[0], 'agent:main:local');
+  });
+} finally {
+  for (const p of procs) { try { p.kill(); } catch {} }
+  for (const r of roots) rmSync(r, { recursive: true, force: true });
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
