@@ -3,7 +3,7 @@
 // a kept tail unsafe to resume. No database and no Hermes binary: rows are plain objects shaped like state.db's
 // `messages` (anima_dev/nightwatch_hermes_lane_plan.md, leg 1).
 // Run: node machinery/hermes-provider-test.mjs   (exit 0 = all pass)
-import { rowTokens, chooseCut, tailProblems } from './providers/hermes.mjs';
+import { rowTokens, chooseCut, tailProblems, hermesHeadWitness } from './providers/hermes.mjs';
 
 let fails = 0;
 function check(name, ok, detail = '') {
@@ -107,5 +107,17 @@ check('a tool result whose call is not in the tail is named', tailProblems(orpha
 const unanswered = [user('a'), asst('', { tool_calls: JSON.stringify([{ id: 'c2' }, { id: 'c3' }]) }), tool('c2', 'r')];
 check('a tool call with no result in the tail is named', tailProblems(unanswered).some((p) => /c3/.test(p)), JSON.stringify(tailProblems(unanswered)));
 check('an empty tail is a problem', tailProblems([]).length > 0);
+
+// hermesHeadWitness (leg 2): a rebuilt stored prompt holds SOUL.md verbatim (RAN on three real homes, 12/01), so the
+// head wake.sh saved must be a substring of the session's stored prompt after the wake's first turn.
+{
+  const head = '# Checkpoint\nThe CHECKPOINT word is SPRUCE.\n';
+  check('witness: the head inside the prompt is ok', hermesHeadWitness({ prompt: head + '\nFor help with Hermes...', head }).status === 'ok');
+  check('witness: a head whose trailing newline the prompt dropped is still ok', hermesHeadWitness({ prompt: head.trim() + '\n\nFor help', head }).status === 'ok');
+  check('witness: an old checkpoint in the prompt is missing', hermesHeadWitness({ prompt: '# Checkpoint\nThe CHECKPOINT word is BIRCH.\n...', head }).status === 'missing');
+  check('witness: a head cut in its middle (P3) is missing', hermesHeadWitness({ prompt: '# Checkpoint\nThe CHECKPOINT ... [truncated] SPRUCE.', head }).status === 'missing');
+  check('witness: no stored prompt is missing, not ok', hermesHeadWitness({ prompt: null, head }).status === 'missing');
+  check('witness: no head saved for this wake is unwitnessed', hermesHeadWitness({ prompt: head, head: null }).status === 'unwitnessed');
+}
 
 process.exit(fails ? 1 : 0);

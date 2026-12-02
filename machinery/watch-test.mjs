@@ -767,6 +767,96 @@ check("midday: a stale request from an ended session doesn't silence the next on
   else console.log(`(codex scratch kept: ${croot})`);
 }
 
+// Leg 2 of the Hermes lane: a wake's head, witnessed from the session's stored prompt in its own state.db (a rebuilt
+// prompt holds SOUL.md verbatim; refresh-prompts rebuilds it at the next turn, so a wake is judged after its first
+// turn). A Hermes fold is in place, so the same session id comes back every night: the witness is keyed by FOLD ROW,
+// and a second night's fold of the same session is judged again.
+{
+  const { DatabaseSync } = await import('node:sqlite');
+  const hroot = mkdtempSync(join(process.env.TMPDIR ?? '/tmp', 'watch-hermes-'));
+  const hdirs = { projects: join(hroot, 'projects'), sessions: join(hroot, 'sessions'), wakecycle: join(hroot, 'wakecycle'), ladder: join(hroot, 'ladder') };
+  for (const d of Object.values(hdirs)) mkdirSync(d, { recursive: true });
+  const hrec = join(hroot, 'recorder.sh');
+  writeFileSync(hrec, readFileSync(recorder, 'utf8').replaceAll(SENT, join(hroot, 'sent.jsonl')));
+  chmodSync(hrec, 0o755);
+  const SCHEMA = readFileSync(join(HERE, 'testdata', 'hermes', 'schema-v33.sql'), 'utf8');
+  const OLD = '# Checkpoint\nThe CHECKPOINT word is BIRCH.\n';
+  const NEW = '# Checkpoint\nThe CHECKPOINT word is SPRUCE.\n';
+  const foldAt = now - 2 * 3600_000;
+  const lanes = {};
+  const homes = {};
+  // lane, the stored prompt's SOUL, head saved at (ms), turns after the fold
+  const cases = [
+    ['good', NEW, now - 90 * 60_000, 1],
+    ['missing', OLD, now - 90 * 60_000, 1], // the prompt was never rebuilt: the old checkpoint
+    ['nohead', NEW, now - 5 * 3600_000, 1], // saved before the fold: not this wake's
+    ['pending', NEW, now - 90 * 60_000, 0], // folded and woken, no turn yet: the prompt isn't rebuilt yet
+    ['twice', NEW, now - 90 * 60_000, 1], // folded again below, the same session
+  ];
+  const folds = [];
+  const sid = (lane) => `local-${lane}`; // real ids are unique per session (local-<64 hex>)
+  const setPrompt = (h, lane, soul) => {
+    const d = new DatabaseSync(join(h, 'state.db'));
+    const hash = `h${Math.abs([...soul].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7))}`;
+    d.prepare('insert or ignore into system_prompts(hash, prompt) values (?, ?)').run(hash, `${soul}\nFor help with Hermes Agent itself...`);
+    d.prepare('update sessions set system_prompt_hash = ? where id = ?').run(hash, sid(lane));
+    d.close();
+  };
+  const addTurn = (h, lane, at) => {
+    const d = new DatabaseSync(join(h, 'state.db'));
+    d.prepare("insert into messages(session_id, role, content, timestamp) values (?,'user','good morning',?)").run(sid(lane), at / 1000);
+    d.prepare("insert into messages(session_id, role, content, timestamp) values (?,'assistant','morning',?)").run(sid(lane), at / 1000 + 1);
+    d.close();
+  };
+  for (const [lane, soul, savedAt, turns] of cases) {
+    const h = join(hroot, `home-${lane}`);
+    mkdirSync(h);
+    const d = new DatabaseSync(join(h, 'state.db'));
+    d.exec(SCHEMA);
+    d.prepare('insert into schema_version(version) values (33)').run();
+    d.prepare("insert into sessions(id, source, started_at) values (?,'cli',?)").run(sid(lane), (now - 4 * 3600_000) / 1000);
+    d.prepare("insert into messages(session_id, role, content, timestamp) values (?,'user','yesterday',?)").run(sid(lane), (now - 3 * 3600_000) / 1000);
+    d.close();
+    setPrompt(h, lane, soul);
+    if (turns) addTurn(h, lane, now - 60 * 60_000);
+    homes[lane] = h;
+    lanes[lane] = { provider: 'hermes', hermesHome: h, hermesBin: '/usr/bin/false', targetTokens: 250000 };
+    folds.push({ at: iso(foldAt), reason: 'sleep', method: 'in-place', provider: 'hermes', source: `hermes:${sid(lane)}`, keptEntries: 1, est_tokens: 100, tail: sid(lane) });
+    const hf = join(hdirs.wakecycle, `last-head.${lane}`);
+    writeFileSync(hf, NEW);
+    utimesSync(hf, savedAt / 1000, savedAt / 1000);
+  }
+  writeFileSync(join(hdirs.ladder, 'folds.jsonl'), folds.map((f) => JSON.stringify(f)).join('\n') + '\n');
+  const hcfg = join(hroot, 'nightwatch.config.json');
+  writeFileSync(hcfg, JSON.stringify({ weftRoot: hroot, persona: { name: 'Lark' }, lanes, notify: { macos: false, command: hrec }, paths: { transcripts: hdirs.projects, sessions: hdirs.sessions } }));
+  const hev = join(hroot, 'events.jsonl');
+  const hsent = join(hroot, 'sent.jsonl');
+  tick(hcfg);
+  const heads = () => lines(hev).filter((e) => e.kind === 'head-not-in-prompt');
+  check('hermes witness: a stale prompt and an unsaved head each raise head-not-in-prompt, red, with its reason',
+    heads().map((e) => [e.lane, e.reason, e.alarm, e.provider]).sort(), [['missing', 'missing', true, 'hermes'], ['nohead', 'unwitnessed', true, 'hermes']]);
+  check('hermes witness: a good wake and a wake with no turn yet raise nothing', ['good', 'pending', 'twice'].filter((l) => heads().some((e) => e.lane === l)), []);
+  check('hermes witness: one notice per bad wake', lines(hsent).map((m) => [m.lane, m.cause]).sort(), [['missing', 'missing'], ['nohead', 'unwitnessed']]);
+  // The pending wake takes its turn; the twice lane is folded AGAIN tonight (same session id, a new fold row), and
+  // this night's wake ran on a prompt that was never rebuilt.
+  addTurn(homes.pending, 'pending', now - 5 * 60_000);
+  const fold2 = now - 30 * 60_000;
+  writeFileSync(join(hdirs.ladder, 'folds.jsonl'), [...folds, { ...folds[4], at: iso(fold2) }].map((f) => JSON.stringify(f)).join('\n') + '\n');
+  const hf2 = join(hdirs.wakecycle, 'last-head.twice');
+  writeFileSync(hf2, '# Checkpoint\nThe CHECKPOINT word is LARCH.\n');
+  utimesSync(hf2, (now - 20 * 60_000) / 1000, (now - 20 * 60_000) / 1000);
+  addTurn(homes.twice, 'twice', now - 10 * 60_000);
+  tick(hcfg);
+  check('hermes witness: the second night of the same session is judged again (keyed by fold row, not tail)',
+    heads().filter((e) => e.lane === 'twice').map((e) => e.reason), ['missing']);
+  check('hermes witness: the first night is not told twice, and the finished pending turn raises nothing',
+    heads().map((e) => e.lane).sort(), ['missing', 'nohead', 'twice']);
+  const wlog = existsSync(join(hroot, 'watch.log')) ? readFileSync(join(hroot, 'watch.log'), 'utf8') : '';
+  check('hermes witness: the good wakes are logged as witnessed', ['good', 'pending'].filter((l) => wlog.includes(`hermes wake head witnessed for ${l} `)), ['good', 'pending']);
+  if (!fail) rmSync(hroot, { recursive: true, force: true });
+  else console.log(`(hermes scratch kept: ${hroot})`);
+}
+
 // A passing run leaves nothing behind; a failing one keeps its scratch hub
 // to look at (Ra, 10/11: tests clean up after themselves).
 if (fail) console.log(`${pass} passed, ${fail} failed  (scratch kept: ${root})`);
