@@ -541,7 +541,7 @@ writeFileSync(
 
 console.log(JSON.stringify({ slept: true, tail: trimOut.newSessionId, keptEntries: trimOut.keptEntries, estTokens: trimOut.estTokens, targetTokens: trimOut.targetTokens ?? target, ...(trimOut.overshoot ? { overshoot: trimOut.overshoot } : {}), cutAt: trimOut.cutAt, ladderRungs: visible.length }, null, 2));
 if (trimOut.overshoot) {
-  console.log(`\nNOTE: this fold kept ~${trimOut.estTokens} tokens against a ${trimOut.targetTokens ?? target} target (${trimOut.overshoot.ratio}x): the tail has to start at a human prompt, and the nearest one was ${trimOut.overshoot.extendedEntries} entries before the target. The wake will be larger than usual.`);
+  console.log(`\nNOTE: this fold kept ~${trimOut.estTokens} tokens against a ${trimOut.targetTokens ?? target} target (${trimOut.overshoot.ratio}x): the tail has to start at a human prompt${Number.isFinite(trimOut.overshoot.extendedEntries) ? `, and the nearest one was ${trimOut.overshoot.extendedEntries} entries before the target` : ''}. The wake will be larger than usual.`);
 }
 // The hub's own machinery and config (pointer model, 10/7), never weft's path.
 console.log(`\nwake with:  ${CFG.__configFile ? `NIGHTWATCH_CONFIG="${CFG.__configFile}" ` : ''}sh "${join(MACHINERY_DIR, 'wake.sh')}" ${lane}`);
