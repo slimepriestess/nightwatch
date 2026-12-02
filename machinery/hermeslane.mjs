@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 
 const psCommand = (pid) => { try { return execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+const psChildren = (pid) => { try { return execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number); } catch { return []; } };
 const isAlive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 /** The process's start in Hermes's own units, or null: /proc's field 22 on Linux; epoch centiseconds from ps elsewhere
  *  (to the second, so a match allows the record's sub-second remainder). */
@@ -128,9 +129,47 @@ export function hermesLiveSessions(wakecycle, homeOf, deps = {}) {
     // Ended in the store with its wake.sh still running: a resumed window not yet spoken to (Hermes reopens a session
     // on its first turn, RAN 12/01), which is live.
     if (row.endedAt !== null && !rowWakeRuns(r.row, deps)) continue;
-    out.push({ pid: gw.pid, sessionId: r.sessionId, provider: 'hermes', at: r.at, lane: r.lane });
+    out.push({ pid: gw.pid, sessionId: r.sessionId, provider: 'hermes', at: r.at, lane: r.lane, row: r.row });
   }
   return out;
+}
+
+/** The window a hermes registry row holds open: {wakePid, pid, command} for the row's own wake.sh's direct child that
+ *  runs `… --resume <sessionId>` and is not a gateway, or null. Identified, never assumed: the row's pid must still be
+ *  the wake.sh that wrote it (rowWakeRuns: running wake.sh, no younger than the row), and the child must name THIS
+ *  session. wake.sh waits on that child, so ending it ends the window: wake.sh goes on, closes its Terminal window,
+ *  exits, and the row's pid goes dead (Sonnet's #105 read: a close that stops only the gateway leaves the wake.sh up,
+ *  and the #98 guard then refuses the next wake as ALREADY AWAKE). */
+export function hermesWindow(row, sessionId, { childrenOf = psChildren, commandOf = psCommand, ...deps } = {}) {
+  if (!sessionId || !rowWakeRuns(row, { commandOf, ...deps })) return null;
+  const wakePid = Number(row.pid);
+  const resumes = new RegExp(`(^|\\s)--resume\\s+${sessionId.replace(/[^A-Za-z0-9_-]/g, '')}(\\s|$)`);
+  for (const pid of childrenOf(wakePid)) {
+    const command = commandOf(pid);
+    if (resumes.test(command) && !isHermesGateway(command)) return { wakePid, pid, command };
+  }
+  return null;
+}
+
+/** Close a hermes lane's session: its window first (so nothing is left to start a new gateway when typed into), then
+ *  its gateway, each SIGTERMed only once identified. {window, gateway, notes}: what was stopped (window {pid, wakePid}
+ *  or null; the gateway's pid or null) and a sentence for each thing that wasn't. */
+export function hermesClose({ gatewayPid, row, sessionId }, { kill = (pid) => process.kill(pid, 'SIGTERM'), commandOf = psCommand, ...deps } = {}) {
+  const notes = [];
+  let window = null, gateway = null;
+  const win = hermesWindow(row, sessionId, { commandOf, ...deps });
+  if (!win) notes.push(`no window to end: the row's pid ${row?.pid ?? '?'} is not a running wake.sh with a hermes resuming ${String(sessionId).slice(0, 8)}…`);
+  else {
+    try { kill(win.pid); window = { pid: win.pid, wakePid: win.wakePid }; }
+    catch (e) { notes.push(`the window's hermes ${win.pid} couldn't be stopped: ${e.message}`); }
+  }
+  const pid = Number(gatewayPid);
+  if (!Number.isInteger(pid) || pid <= 1 || !isHermesGateway(commandOf(pid))) notes.push(`pid ${gatewayPid} is not a hermes gateway now: not stopped`);
+  else {
+    try { kill(pid); gateway = pid; }
+    catch (e) { notes.push(`the gateway ${pid} couldn't be stopped: ${e.message}`); }
+  }
+  return { window, gateway, notes };
 }
 
 /** How long the session has been quiet, in ms; null when it can't be read (unknown, which is NOT quiet). */
