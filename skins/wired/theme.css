@@ -7,7 +7,7 @@
    - Lit text is dot-matrix (DotGothic16, SIL OFL, shipped in fonts/) in VFD pale blue: a near-white core with a
      cyan halo, sampled from photos (core #d2f7f5, bloom #3aa6c4, fringe #006090). Unlit things stay as ghosts
      (#2b2626), never vanish.
-   - Amber (#de8d23) and red (#d81809), sampled from Evangelion's activity timer, are the only warm light: amber for
+   - Amber (#e3a03c) and red (#c8432c), filtered-VFD colours sampled from Ra's references (round 4), are the only warm light: amber for
      countdowns and the warn tier, red for failures. They glow the same way (a pale warm core with a coloured
      halo), never as flat paint.
    - Alerts take the Eva plaque: a bilingual badge (警告 WARNING, 注意 CAUTION) and a hazard-stripe corner.
@@ -43,8 +43,11 @@
   /* VFD phosphor, sampled */
   --vf: #d2f7f5; --vf-b: #3aa6c4; --vf-f: #006090; --ghost: #2b2626;
   --vf-glow: 0 0 1px var(--vf), 0 0 6px var(--vf-b), 0 0 14px var(--vf-f);
-  --am: #de8d23; --am-core: #ffe4bd; --am-glow: 0 0 1px #ffe4bd, 0 0 6px #f0a040, 0 0 14px #de8d23;
-  --rd: #d81809; --rd-core: #ffd3c9; --rd-glow: 0 0 1px #ffd3c9, 0 0 6px #ff4a33, 0 0 14px #d81809;
+  /* Warm light is filtered VFD phosphor (round 4, Ra: a full-saturation red isn't a colour a VFD can make).
+     Sampled from Ra's references: a supplier's red display (core #c2463c), a tape deck's red overload marks
+     and amber spectrum analyzer (core ~#fbcf74). */
+  --am: #e3a03c; --am-core: #fff0cc; --am-glow: 0 0 1px #fff0cc, 0 0 6px #f2bb5c, 0 0 14px #e3a03c;
+  --rd: #c8432c; --rd-core: #ffc6b4; --rd-glow: 0 0 1px #ffc6b4, 0 0 6px #e8583a, 0 0 14px #c8432c;
   /* the ground and the glass */
   --wd-night: #08090b; --wd-night-2: #0d0f12;
   --wd-glass: #030405;
@@ -83,9 +86,9 @@ body { color: var(--nw-ink); }
 .nw-glyph { --g: 14px; width: 14px; height: 8px; border-radius: 1px; background: var(--vf); box-shadow: 0 0 6px var(--vf-b), 0 0 14px var(--vf-f); -webkit-mask: none; mask: none; }
 .nw-glyph::before { display: none; }
 .nw-glyph[data-phase="night"] { background: #4d6f7c; box-shadow: 0 0 6px rgb(58 166 196 / .35); }
-.nw-glyph[data-phase="belled"] { background: var(--am-core); box-shadow: 0 0 6px #f0a040, 0 0 14px var(--am); }
+.nw-glyph[data-phase="belled"] { background: var(--am-core); box-shadow: 0 0 6px #f2bb5c, 0 0 14px var(--am); }
 .nw-glyph[data-phase="down"] { background: var(--ghost); box-shadow: none; }
-.nw-glyph[data-phase="alarm"] { background: var(--rd-core); box-shadow: 0 0 6px #ff4a33, 0 0 14px var(--rd); }
+.nw-glyph[data-phase="alarm"] { background: var(--rd-core); box-shadow: 0 0 6px #e8583a, 0 0 14px var(--rd); }
 .nw-head [data-part="view-menu"] { border-radius: 2px; background: var(--wd-night); border-color: rgb(255 255 255 / .1); box-shadow: 0 16px 40px rgb(0 0 0 / .6), var(--wd-edge); }
 .nw-head [data-part="view-menu"] label, .nw-head [data-part="view-menu"] button { font: 500 12px var(--nw-cond); text-transform: uppercase; letter-spacing: .1em; color: var(--nw-ink-2); }
 .nw-head [data-part="view-menu"] label:has(input:checked) { color: var(--vf); text-shadow: var(--vf-glow); }
@@ -101,10 +104,10 @@ body { color: var(--nw-ink); }
 .nw-lane:is([data-state="sleeping"], [data-state="down"]) [data-part="name"] { color: #56616a; text-shadow: none; }
 .nw-lane [data-part="model"] { font: 12px var(--nw-font); color: var(--nw-ink-2); }
 .nw-lane [data-part="state"] { font: 400 12px var(--wd-dot); letter-spacing: .08em; text-transform: uppercase; color: var(--vf); text-shadow: var(--vf-glow); }
-.nw-lane [data-part="state"] i { width: auto; height: auto; min-width: 17px; padding: 1px 2px 0; border-radius: 1px; background: transparent !important;
-  border: 1px solid var(--lit, var(--vf)); font: 400 12px/1.15 var(--wd-dot); font-style: normal; text-align: center;
+.nw-lane [data-part="state"] i { display: inline-grid; place-items: center; width: 19px; height: 19px; padding: 0; border-radius: 1px; background: transparent !important;
+  border: 1px solid var(--lit, var(--vf)); font: 400 13px/1 var(--wd-dot); font-style: normal; text-align: center;
   color: var(--lit, var(--vf)); text-shadow: 0 0 1px var(--lit, var(--vf)), 0 0 6px var(--halo, var(--vf-b)); box-shadow: 0 0 6px -1px var(--halo, var(--vf-b)), inset 0 0 6px -3px var(--halo, var(--vf-b)) !important; }
-.nw-lane [data-part="state"] i::before { content: "起"; }
+.nw-lane [data-part="state"] i::before { content: "起"; display: block; line-height: 1; translate: 0 .5px; } /* the glyph centred in its box */
 .nw-lane[data-state="sleeping"] [data-part="state"] i::before { content: "眠"; }
 .nw-lane[data-state="belled"] [data-part="state"] i::before { content: "鈴"; }
 .nw-lane:is([data-state="folding"], [data-stage]) [data-part="state"] i::before { content: "畳"; }
@@ -135,7 +138,7 @@ body { color: var(--nw-ink); }
   clip-path: inset(-8px calc((1 - min(var(--fill), 1)) * 100%) -8px -8px);
   filter: drop-shadow(0 0 2px var(--meter)) drop-shadow(0 0 6px color-mix(in srgb, var(--meter) 55%, transparent)); }
 .nw-lane [data-part="context"] [data-part="bar"]::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 2px; left: calc(3px + min(var(--target, 1), 1) * (100% - 6px));
-  background: var(--am-core); box-shadow: 0 0 4px #f0a040, 0 0 8px var(--am); }
+  background: var(--am-core); box-shadow: 0 0 4px #f2bb5c, 0 0 8px var(--am); }
 .nw-lane [data-part="context"] { --meter: var(--vf); }
 .nw-lane [data-part="context"][data-level="high"] { --meter: var(--am-core); }
 .nw-lane [data-part="context"][data-level="over"] { --meter: var(--rd-core); }
@@ -155,11 +158,11 @@ body { color: var(--nw-ink); }
 [data-part="fix"], .nw-alert [data-part="ack"], :is([data-part="buttons"], [data-part="session-row"]) button { border-radius: 1px; border: 1px solid rgb(255 255 255 / .12); background: var(--wd-night-2);
   box-shadow: var(--wd-edge); color: var(--nw-ink); font: 600 11.5px var(--nw-cond); letter-spacing: .08em; text-transform: uppercase; }
 /* the first fix is lit red phosphor on glass, never a flat red fill (Ra, 12/01: reds glow like the display) */
-.nw-app [data-part="fix"]:first-child { background: var(--wd-glass) !important; color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #ff4a33, 0 0 12px var(--rd); box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd), inset 0 0 8px -4px var(--rd); }
-.nw-app .nw-alert[data-level="warn"] [data-part="fix"]:first-child { color: var(--am-core); border-color: var(--am); text-shadow: 0 0 6px #f0a040; box-shadow: var(--wd-edge), 0 0 10px -2px var(--am); }
+.nw-app [data-part="fix"]:first-child { background: var(--wd-glass) !important; color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #e8583a, 0 0 12px var(--rd); box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd), inset 0 0 8px -4px var(--rd); }
+.nw-app .nw-alert[data-level="warn"] [data-part="fix"]:first-child { color: var(--am-core); border-color: var(--am); text-shadow: 0 0 6px #f2bb5c; box-shadow: var(--wd-edge), 0 0 10px -2px var(--am); }
 [data-part="buttons"] button[data-primary="true"] { color: var(--vf); border-color: var(--vf-b); text-shadow: var(--vf-glow); }
 [data-part="buttons"] button[data-danger="true"] { color: #ff9a8a; }
-.nw-confirm [data-part="buttons"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #ff4a33; box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd); }
+.nw-confirm [data-part="buttons"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #e8583a; box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd); }
 .nw-lane [data-part="settings"], .nw-add [data-part="add-form"] { background: var(--wd-night-2) !important; }
 .nw-lane [data-part="settings"] :is(select, input:not([type="checkbox"])), .nw-add :is(select, input:not([type="checkbox"])),
 :is(.nw-settings, .nw-setup) :is(select, textarea, input:not([type="checkbox"])) { border-radius: 1px; background: var(--wd-glass); border-color: rgb(255 255 255 / .1); color: var(--vf); font-family: var(--wd-dot); }
@@ -171,21 +174,21 @@ input[type="checkbox"] { accent-color: var(--vf-b); }
 .nw-alert::after, .nw-alarm::after { content: ""; position: absolute; top: 0; right: 0; width: 34px; height: 34px; pointer-events: none;
   background: repeating-linear-gradient(135deg, var(--rd) 0 5px, transparent 5px 10px); opacity: .9;
   clip-path: polygon(0 0, 100% 0, 100% 100%); } /* a striped corner, clear of the text and buttons */
-.nw-alert > .nw-icon, .nw-alarm > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 3px #ff4a33) drop-shadow(0 0 8px var(--rd)); }
+.nw-alert > .nw-icon, .nw-alarm > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 3px #e8583a) drop-shadow(0 0 8px var(--rd)); }
 .nw-alert [data-part="title"], .nw-alarm [data-part="title"] { color: var(--rd-core); text-shadow: var(--rd-glow); font: 700 13px var(--wd-jp); text-transform: uppercase; letter-spacing: .06em; padding-right: 12px;
   grid-column: 2 / -1; } /* the title takes the full row; the time rides the badge's line (below) */
 /* the badge on its own line above the title, so a narrow card never squeezes the title word by word */
 .nw-alert [data-part="title"]::before, .nw-alarm [data-part="title"]::before { content: "警告 WARNING"; display: block; width: fit-content; white-space: nowrap; margin-bottom: 5px; padding: 1px 6px;
-  font: 800 11px var(--wd-jp); letter-spacing: .04em; color: #0a0204; background: var(--rd-core); box-shadow: 0 0 8px #ff4a33, 0 0 16px var(--rd); text-shadow: none; }
+  font: 800 11px var(--wd-jp); letter-spacing: .04em; color: #0a0204; background: var(--rd-core); box-shadow: 0 0 8px #e8583a, 0 0 16px var(--rd); text-shadow: none; }
 .nw-alert [data-part="cause"], .nw-alarm [data-part="cause"] { color: #c8b3c0; font-size: 12.5px; }
 .nw-alert [data-part="time"], .nw-alarm [data-part="time"] { font-family: var(--wd-dot); color: var(--rd-core); text-shadow: var(--rd-glow);
   position: absolute; top: 2px; right: 42px; line-height: 1; padding-top: 9px; }
 /* the warn tier is the same plaque in amber: 注意 CAUTION */
 .nw-alert[data-level="warn"] { box-shadow: var(--wd-edge), inset 0 0 0 1px var(--am) !important; }
 .nw-alert[data-level="warn"]::after { background: repeating-linear-gradient(135deg, var(--am) 0 5px, transparent 5px 10px); }
-.nw-alert[data-level="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 3px #f0a040) drop-shadow(0 0 8px var(--am)); }
+.nw-alert[data-level="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 3px #f2bb5c) drop-shadow(0 0 8px var(--am)); }
 .nw-alert[data-level="warn"] [data-part="title"] { color: var(--am-core); text-shadow: var(--am-glow); }
-.nw-alert[data-level="warn"] [data-part="title"]::before { content: "注意 CAUTION"; background: var(--am-core); box-shadow: 0 0 8px #f0a040, 0 0 16px var(--am); }
+.nw-alert[data-level="warn"] [data-part="title"]::before { content: "注意 CAUTION"; background: var(--am-core); box-shadow: 0 0 8px #f2bb5c, 0 0 16px var(--am); }
 .nw-alert[data-level="warn"] [data-part="time"] { color: var(--am-core); text-shadow: var(--am-glow); }
 .nw-alert[data-acked="true"], .nw-alarm[data-acked="true"] { opacity: .55; }
 
@@ -221,7 +224,7 @@ input[type="checkbox"] { accent-color: var(--vf-b); }
 .nw-node { width: 16px; height: 16px; top: 4px; border-radius: 1px; border: 0; color: var(--c); background: var(--wd-glass); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 6px color-mix(in srgb, var(--c) 40%, transparent); }
 .nw-node .nw-icon { width: 10px; height: 10px; }
 .nw-node[data-status="ok"] { --c: var(--vf-b); }
-.nw-node[data-alarm="true"] { --c: var(--rd); background: var(--rd-core); color: #160604; box-shadow: 0 0 6px #ff4a33, 0 0 14px var(--rd); }
+.nw-node[data-alarm="true"] { --c: var(--rd); background: var(--rd-core); color: #160604; box-shadow: 0 0 6px #e8583a, 0 0 14px var(--rd); }
 .nw-node [data-part="count"] { background: transparent; color: var(--c); font-family: var(--wd-dot); }
 .nw-node [data-part="lanes"] i { border-radius: 1px; background: var(--wd-night-2); color: var(--nw-ink); font-family: var(--wd-dot); }
 .nw-timeline [data-part="axis"] { color: var(--nw-ink-2); font: 11px var(--wd-dot); }
@@ -236,7 +239,7 @@ input[type="checkbox"] { accent-color: var(--vf-b); }
 .nw-event > .nw-icon { color: var(--nw-ink-2); }
 .nw-event[data-status="failed"] > .nw-icon { color: var(--rd-core); filter: drop-shadow(0 0 4px var(--rd)); }
 .nw-event[data-status="warn"] > .nw-icon { color: var(--am-core); filter: drop-shadow(0 0 4px var(--am)); }
-.nw-event[data-alarm="true"] [data-part="what"] { color: var(--rd-core); text-shadow: 0 0 6px #ff4a33; }
+.nw-event[data-alarm="true"] [data-part="what"] { color: var(--rd-core); text-shadow: 0 0 6px #e8583a; }
 .nw-event [data-part="kept"] { background: linear-gradient(90deg, rgb(58 166 196 / .18) calc(var(--kept) * 100%), transparent 0) no-repeat; color: var(--nw-ink); font-family: var(--wd-dot); }
 .nw-event[data-level="over"] [data-part="est"] { color: var(--am-core); text-shadow: var(--am-glow); }
 
