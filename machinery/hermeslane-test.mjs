@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -142,6 +142,10 @@ try {
     assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'the row\'s pid runs something else now');
     row(999999, Date.now());
     assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'the window was closed (cli_close): its wake.sh is gone, the gateway lingering');
+    const fake = { commandOf: () => 'sh /x/machinery/wake.sh hx', startedMs: () => 0 };
+    assert.equal(rowWakeRuns({ pid: 4242, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => true }), true);
+    assert.equal(rowWakeRuns({ pid: 4242, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => false }), false, 'dead by kill(0), whatever ps last said');
+    assert.equal(rowWakeRuns({ pid: 1, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => true }), false, 'pid 1 is never a wake.sh of ours');
   });
 
   await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome', () => {
