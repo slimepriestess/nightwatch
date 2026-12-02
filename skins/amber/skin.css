@@ -718,6 +718,22 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
 .nw-app[data-layout="column"] .nw-lanes { display: flex; align-items: start; gap: inherit; }
 .nw-app[data-layout="column"] .nw-persona { display: flex; flex-direction: column; gap: inherit; width: var(--nw-lane-w, 236px); }
 .nw-app[data-layout="column"] .nw-persona > * { align-self: stretch; width: auto; justify-self: stretch; }
+
+/* Fullscreen (nightwatch#106; Ra, 12/02: "the window is sized to the screen", not the OS's fullscreen): Vertical,
+   filling the screen. The shell pins the app to the canvas; here the personas share all the room right of the panel
+   column, each in proportion to its agents, and a persona's agents flow as many across as fit (Ra: "as many agents
+   per-row as the space permits"), the persona's card and its Add agent spanning the row. */
+/* (data-layout too: Vertical's own column rule is that specific, and this one comes after it) */
+.nw-app[data-layout="column"][data-full="true"] { grid-template-columns: var(--col-panel-w) minmax(0, 1fr); }
+.nw-app[data-full="true"] .nw-lanes { align-self: stretch; align-items: stretch; min-width: 0; min-height: 0; overflow: auto; }
+.nw-app[data-full="true"] .nw-persona { flex: 1 1 0; width: auto; min-width: var(--nw-lane-w, 236px); display: grid; align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(var(--nw-lane-w, 236px), 1fr)); }
+.nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane) { flex-grow: 2; }
+.nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane ~ .nw-lane) { flex-grow: 3; }
+.nw-app[data-full="true"] .nw-persona:has(> .nw-lane ~ .nw-lane ~ .nw-lane ~ .nw-lane) { flex-grow: 4; }
+.nw-app[data-full="true"] .nw-persona > :is(:not(.nw-lane), .nw-add) { grid-column: 1 / -1; }
+/* Minimal stays one rectangle (its "sane" shape): room no card uses is the sunk panel, as in the side-by-side app */
+:root[data-skin="minimal"] .nw-app[data-full="true"] .nw-lanes { background: var(--nw-sunk); }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) .nw-persona > [data-part="persona-card"] { gap: 0; }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] { padding: 9px 6px 9px 12px; } /* a card header's metrics: the badge sits where a card's avatar does */
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] > [data-part="persona-toggle"] { margin-left: auto; }

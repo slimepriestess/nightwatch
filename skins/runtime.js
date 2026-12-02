@@ -296,7 +296,9 @@
   function setRadio(group, value, persist = true) {
     const a = app(); if (!a) return;
     if (group === 'timeline-mode') a.dataset.timelineMode = value;
-    else if (group === 'layout') { a.dataset.layout = value; syncLayoutOptions(); }
+    // Fullscreen (nightwatch#106) is Vertical filling the screen: every skin's Vertical carries over, and only
+    // data-full's own rules (the pin, the personas sharing the room) are new.
+    else if (group === 'layout') { a.dataset.layout = value === 'full' ? 'column' : value; if (value === 'full') a.dataset.full = 'true'; else delete a.dataset.full; syncLayoutOptions(); }
     else if (group === 'skin') return setSkin(value, persist);
     else if (group === 'theme') setTheme(value);
     const r = $(`[name="${group}"][value="${value}"]`); if (r) r.checked = true;
@@ -335,11 +337,14 @@
     const cs = getComputedStyle(root), own = cs.getPropertyValue('--nw-layouts').trim() === 'own';
     const always = cs.getPropertyValue('--nw-log-tall').trim() === 'always';
     const a = app();
-    // A skin without Vertical shows Horizontal, without forgetting the
-    // choice: back on a skin that has it, it returns.
-    if (a && own && a.dataset.layout === 'column') a.dataset.layout = 'row';
-    else if (a && !own && skinChanged && state.view?.layout === 'column') a.dataset.layout = 'column';
-    showItem($('.nw-head [data-view="layout"][data-value="column"]'), !own);
+    // A skin that arranges itself (Moonlamp) has no Vertical and no Fullscreen:
+    // it shows Horizontal, without forgetting the choice: back on a skin that
+    // has it, it returns.
+    if (a && own && a.dataset.layout === 'column') { a.dataset.layout = 'row'; delete a.dataset.full; }
+    else if (a && !own && skinChanged && ['column', 'full'].includes(state.view?.layout)) {
+      a.dataset.layout = 'column'; if (state.view.layout === 'full') a.dataset.full = 'true';
+    }
+    for (const v of ['column', 'full']) showItem($(`.nw-head [data-view="layout"][data-value="${v}"]`), !own);
     // Where a skin puts the persona's name beside their row (10/7): a gutter
     // inside the app's edge (the solid skins), a tab hanging off it (Glass),
     // or the skin's own arrangement (Moonlamp, Brassworks).
@@ -1183,6 +1188,7 @@
     head.removeAttribute('data-tauri-drag-region'); // that would drag the whole screen-sized window
     head.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button, a, input, select, textarea, label, menu')) return;
+      if (app()?.dataset.full === 'true') return; // Fullscreen fills the screen: nowhere to drag it
       const r = app().getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
       head.setPointerCapture(e.pointerId); head.dataset.dragging = ''; dragging = true; reportHits();
       const move = (ev) => placeApp(ev.clientX - dx + scrollX, ev.clientY - dy + scrollY);

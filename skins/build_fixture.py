@@ -969,6 +969,7 @@ def view_menu():
       {radio("layout", "row", "Horizontal")}
       {radio("layout", "column", "Vertical")}
       {radio("layout", "stack", "Stacked")}
+      {radio("layout", "full", "Fullscreen")}
       <li role="none"><button type="button" role="menuitem" data-action="collapse-all">{icon("chev")}<span>Collapse all lanes</span></button></li>
     </menu>'''
 
@@ -1135,6 +1136,8 @@ def page():
   /* Moved by transform on its own compositing layer, not left/top: a repainted move left ghost edges of a
      skin's big drop-shadow filter behind in the transparent window (Amber, 10/6). */
   html[data-shell="tauri"] .nw-app {{ position: absolute; left: 0; top: 0; transform: translate(var(--nw-x, 112px), var(--nw-y, 24px)); will-change: transform; }}
+  /* Fullscreen (nightwatch#106): Vertical, filling the canvas (the screen's usable area), wherever it was dragged */
+  html .nw-app[data-full="true"] {{ position: fixed; inset: var(--nw-full-inset, 12px); transform: none; width: auto; height: auto; }}
   html[data-shell="tauri"] .nw-app > :is(.nw-confirm, .nw-toast) {{ position: absolute; }}
   html[data-shell="tauri"] .nw-head {{ cursor: grab; }}
   html[data-shell="tauri"] .nw-head[data-dragging] {{ cursor: grabbing; }}
@@ -1202,7 +1205,8 @@ def page():
   app.dataset.showControls = v.controls; app.dataset.showTimeline = v.timeline; app.dataset.showLog = v.log;
   document.querySelectorAll('.nw-controls [data-action="toggle-log"]').forEach((b) => b.setAttribute('aria-pressed', v.log));
   document.querySelectorAll('.nw-controls [data-action="toggle-timeline"]').forEach((b) => b.setAttribute('aria-pressed', v.timeline));
-  app.dataset.timelineMode = v.timelineMode; app.dataset.layout = v.layout;
+  app.dataset.timelineMode = v.timelineMode; app.dataset.layout = v.layout === 'full' ? 'column' : v.layout;
+  if (v.layout === 'full') app.dataset.full = 'true'; // Fullscreen is Vertical filling the screen (nightwatch#106)
   const m = document.querySelector('[data-part="view-menu"]');
   m.dataset.open = v.menu; document.querySelector('[data-action="view-menu"]').setAttribute('aria-expanded', v.menu);
   m.querySelector('[data-view-toggle="controls"]').checked = v.controls;
