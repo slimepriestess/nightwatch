@@ -203,3 +203,9 @@ body { color: var(--nw-ink); font-size: 12px; }
    sits between) showed the desktop as a slit (Ra, 10/7 round 6). With no alarms, the head reaches over both, so the
    bevels meet. */
 .nw-app:has(> .nw-alarms:empty) > .nw-head { margin-bottom: -2px; }
+
+/* Fullscreen (nightwatch#106; Ra, 12/02: plain white "doesn't fit"): the room behind the cards is the machine's housing,
+   the same brushed aluminium a couple of steps darker than the panels, so the panels stand raised on it. */
+.nw-app[data-full="true"] { --nw-full-backdrop: var(--mt-brush), linear-gradient(180deg, #b9b9b9 0%, #a6a6a6 55%, #959595 100%); }
+.nw-app[data-full="true"] .nw-lanes { box-shadow: inset 0 1px 3px rgb(0 0 0 / .28), inset 0 -1px 0 rgb(255 255 255 / .35); }
+
