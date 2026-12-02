@@ -102,7 +102,7 @@ const io = {
   now: () => Date.now(),
 };
 
-const SKIN_ORDER = ['minimal', 'glass', 'amber', 'metal', 'wacky', 'steampunk', 'concrete'];
+const SKIN_ORDER = ['minimal', 'glass', 'amber', 'metal', 'wacky', 'steampunk', 'concrete', 'wired'];
 function skinsFromDisk() {
   const found = [];
   try {
