@@ -174,7 +174,7 @@ STATE_WORD = {
     "orphaned": "Orphaned", "failed": "Needs you", "down": "Down",
 }
 STAGE_TIP = {
-    "cycling": "Midday fold: folding at their own seam, then reopening right away",
+    "cycling": "Context fold: folding at their own seam, then reopening right away",
     "finishing": "Folded; the window closes once the session goes quiet",
     "closed": "Window closed; reopening next",
     "launching": "Reopening: the fresh window is launching",
@@ -285,16 +285,16 @@ def fold_request(L):
     # A pending Fold now, narrated on the card; the countdown ticks in the runtime.
     fr = L.get("foldRequest")
     if not fr: return ""
-    what = "Midday fold" if fr.get("tier") else "Force fold"
+    what = "Context fold" if fr.get("tier") else "Force fold"
     if fr["phase"] == "requested":
         # A soft midday request (Ra, 10/12) has no deadline: no countdown, no force.
         if not fr.get("deadline"):
-            return (f'<li data-part="fold-request" data-phase="requested" data-tip="Midday fold: {esc(lane_name(L))} folds at their own seam, then reopens right away">{icon("fold")}'
-                    f'<span>Midday fold · at their own seam</span></li>')
+            return (f'<li data-part="fold-request" data-phase="requested" data-tip="Context fold: {esc(lane_name(L))} folds at their own seam, then reopens right away">{icon("fold")}'
+                    f'<span>Context fold · at their own seam</span></li>')
         from datetime import datetime
         p = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
         mins = max(0, int((p(fr["deadline"]) - p(NOW)).total_seconds() // 60))
-        lead = "Midday fold" if fr.get("tier") else "Bell rung"
+        lead = "Context fold" if fr.get("tier") else "Bell rung"
         return (f'<li data-part="fold-request" data-phase="requested" data-tip="{what}: if {esc(lane_name(L))} hasn\'t folded by then, they\'re folded anyway">{icon("fold")}'
                 f'<span>{lead} · forcing in </span><time data-part="countdown" datetime="{esc(fr["deadline"])}">{mins}m</time></li>')
     phase_row = {
@@ -441,9 +441,11 @@ def add_slot(open_=False, step="form", steps=(), persona=None):
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="{o}">{icon("plus")}<span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model">{model_opts()}</select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel">{codex_model_opts()}</select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label>{icon("moon")} Sleep <input type="time" data-field="sleep" value="{esc(sc["sleep"])}" disabled></label>
           <label>{icon("sun")} Wake <input type="time" data-field="wake" value="{esc(sc["wake"])}" disabled></label></div>
@@ -562,9 +564,9 @@ def lane_card(L, now=None):
     mc = L.get("midday")
     pct = lambda v, d: round((d if v is None else v) * 100)
     if mc:
-        mid = (f'<li data-part="midday" data-action="toggle-midday" aria-pressed="true" data-tip="Midday cycle on: a soft bell at {pct(mc.get("softPct"), 0.85)}% of the window, an urgent one at {pct(mc.get("urgentPct"), 0.95)}%. Click to turn off.">{icon("cycle")}</li>')
+        mid = (f'<li data-part="midday" data-action="toggle-midday" aria-pressed="true" data-tip="Context cycle on: a soft bell at {pct(mc.get("softPct"), 0.85)}% of the window, an urgent one at {pct(mc.get("urgentPct"), 0.95)}%. Click to turn off.">{icon("cycle")}</li>')
     else:
-        mid = (f'<li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on.">{icon("cycle")}</li>')
+        mid = (f'<li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on.">{icon("cycle")}</li>')
     # Accordion. The viewer opens any lane with an un-acked alarm: trouble
     # never hides behind a closed card.
     open_ = "true" if (L.get("open") or red) else "false"

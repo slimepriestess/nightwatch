@@ -171,6 +171,7 @@ async function liveSnap(range) {
 
 const only = process.argv[2];
 let failures = 0, ran = 0;
+const wordingSeen = { 'Context cycle off': false, 'Context cycle on': false, 'Context fold': false };
 for (const [name, make] of Object.entries(CASES)) {
   if (only && name !== only) continue;
   const c = make();
@@ -187,6 +188,8 @@ for (const [name, make] of Object.entries(CASES)) {
   const py = pythonRender(snapPath);
   const js = renderPage(mergeSnapshot(FIXTURE, snap ?? {}));
   ran++;
+  if (/Midday/.test(py) || /Midday/.test(js)) { failures++; console.log(`FAIL wording-pin: ${name} page says "Midday"`); }
+  for (const k of Object.keys(wordingSeen)) if (js.includes(k)) wordingSeen[k] = true;
   const report = diffReport(name, py, js);
   if (report) {
     failures++;
@@ -197,6 +200,12 @@ for (const [name, make] of Object.entries(CASES)) {
   } else {
     console.log(`PASS ${name} (${py.length} bytes, identical)`);
   }
+}
+// The wording pin, part 2 (12/01, sonnet's find): each renamed string must
+// have appeared on SOME case's page, or a quiet revert would survive the
+// /Midday/ sweep by never rendering at all.
+for (const [k, seen] of Object.entries(wordingSeen)) {
+  if (!seen) { failures++; console.log(`FAIL wording-pin: no case's page carried "${k}"`); }
 }
 console.log(failures === 0 ? `PARITY CLEAN (${ran} case${ran === 1 ? '' : 's'})` : `PARITY: ${failures} failure(s) — diffs in gui/test/out/`);
 process.exit(failures ? 1 : 0);

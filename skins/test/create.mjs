@@ -160,6 +160,31 @@ await set(AF('provider'), 'claude-code'); await tick();
 await check('back to Claude Code: its models again, adopting allowed again', `[...${modelsShown}, document.querySelector('${AF('first')} option[value="adopt"]').disabled]`, [false, true, false]);
 await click(`${A} [data-action="plan-lane"]`); await tick();
 await check('and its spec carries no provider (the config\'s own default)', `(l=>['provider' in l, l.model])(${lastCall('plan')}.lane)`, [false, 'claude-fable-5-1']);
+// Runs on Hermes (hermes lane leg 4): an OpenRouter model id, the telemetry question (unticked: sharing needs a yes),
+// and a fold target that may be left blank for the machinery to take from the model's window.
+await go(new URL('../fixture.html?skin=minimal', import.meta.url).href);
+await ev('window.__calls=[]');
+await click(`${A} [data-action="add-lane"]`); await tick();
+const drawn = (part) => `getComputedStyle(document.querySelector('${A} [data-part="${part}"]')).display !== 'none'`;
+const hermesRows = `[${drawn('model-claude')}, ${drawn('model-codex')}, ${drawn('model-hermes')}, ${drawn('hermes-telemetry')}]`;
+await check('Hermes rows are hidden on Claude Code', hermesRows, [true, false, false, false]);
+await set(AF('provider'), 'hermes'); await tick();
+await check('Hermes shows its model and the telemetry question (unticked), hides the others, disables adopting, and blanks the fold target to "auto" (from the model)',
+  `[...${hermesRows}, document.querySelector('${AF('hermesTelemetry')}').checked, document.querySelector('${AF('first')} option[value="adopt"]').disabled, document.querySelector('${AF('targetK')}').value, document.querySelector('${AF('targetK')}').placeholder, document.querySelector('${AF('hermesModel')}').value]`,
+  [false, false, true, true, false, true, '', 'auto', 'deepseek/deepseek-v4.1-flash-1017']);
+await set(AF('id'), 'kite');
+await click(`${A} [data-action="plan-lane"]`); await tick();
+await check('a Hermes agent\'s spec: provider hermes, its model, telemetry false as unticked, and no fold target (the machinery takes it from the model)', lastCall('plan'),
+  { op: 'lane-add', lane: { id: 'kite', provider: 'hermes', model: 'deepseek/deepseek-v4.1-flash-1017', telemetry: false, armed: true, schedule: null, firstSession: { kind: 'fresh' } } });
+await click(`${A} [data-action="plan-back"]`); await tick();
+await click(AF('hermesTelemetry')); await set(AF('targetK'), '120'); await set(AF('hermesModel'), 'some/other-model');
+await click(`${A} [data-action="plan-lane"]`); await tick();
+await check('ticked and given a target: telemetry true, the target as typed, the model as typed', `(l=>[l.telemetry, l.targetTokens, l.model])(${lastCall('plan')}.lane)`, [true, 120000, 'some/other-model']);
+await click(`${A} [data-action="plan-back"]`); await tick();
+await set(AF('hermesModel'), 'not a model id'); await click(`${A} [data-action="plan-lane"]`); await tick();
+await check('a model that isn\'t an OpenRouter id is refused, in words', aerr, 'The Hermes model must be an OpenRouter model id, like deepseek/deepseek-v4.1-flash-1017.');
+await set(AF('targetK'), ''); await set(AF('provider'), 'claude-code'); await tick();
+await check('back to Claude Code: the fold target is 250 again, the Hermes rows hidden', `[document.querySelector('${AF('targetK')}').value, ...${hermesRows}]`, ['250', true, false, false, false]);
 // The floating + (Add persona) opens Set up: a new persona is a new hub (Ra, 10/7).
 await go(new URL('../fixture.html?skin=minimal', import.meta.url).href);
 await ev(`document.querySelector('.nw-app > .nw-lanes > .nw-add-persona').click()`); await sleep(300);

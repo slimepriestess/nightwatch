@@ -20,6 +20,7 @@ function check(name, fn) {
 const GOOD = {
   'auth.adopt_external_logins': 'false', 'nous.guest': 'false', 'compression.enabled': 'false',
   'curator.enabled': 'false', 'auxiliary.background_review.enabled': 'false', 'model.provider': 'openrouter',
+  'memory.memory_enabled': 'false', 'memory.user_profile_enabled': 'false',   // memory off (Selvage's #107 read: was YAML-only)
   'context_file_max_chars': '100000',
 };
 
@@ -102,7 +103,8 @@ try {
     assert.equal(read(r, 'hermes.calls'), null);
   });
   for (const [key, bad] of [['auth.adopt_external_logins', 'true'], ['nous.guest', 'true'], ['compression.enabled', 'true'],
-    ['curator.enabled', 'true'], ['auxiliary.background_review.enabled', 'true'], ['model.provider', null], ['model.provider', 'nous']]) {
+    ['curator.enabled', 'true'], ['auxiliary.background_review.enabled', 'true'], ['model.provider', null], ['model.provider', 'nous'],
+    ['memory.memory_enabled', 'true'], ['memory.memory_enabled', null], ['memory.user_profile_enabled', 'true']]) {
     check(`a ruling not in effect (${key} = ${bad ?? 'unset'}) refuses the wake, naming it, before SOUL.md is touched`, () => {
       const cfg = { ...GOOD }; if (bad === null) delete cfg[key]; else cfg[key] = bad;
       const r = mk({ cfg });

@@ -140,7 +140,7 @@
       <div data-part="body" id="body-fable">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Up since: 09:02"><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg><time datetime="2026-10-05T09:02-07:00" data-part="elapsed">4h 08m</time></li>
-        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next bell: 02:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-06T02:00-07:00" data-part="countdown">12h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next bell: 02:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-06T02:00-07:00" data-part="countdown">12h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -177,7 +177,7 @@
       <div data-part="body" id="body-opus">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Up since: 12:29, emergency wake"><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg><time datetime="2026-10-05T12:29-07:00" data-part="elapsed">41m</time></li>
-        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next bell: 02:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-06T02:00-07:00" data-part="countdown">12h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next bell: 02:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-06T02:00-07:00" data-part="countdown">12h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         <li data-part="fold-request" data-phase="requested" data-tip="Force fold: if opus hasn't folded by then, they're folded anyway"><svg class="nw-icon" data-icon="fold" aria-hidden="true"><use href="#i-fold"/></svg><span>Bell rung · forcing in </span><time data-part="countdown" datetime="2026-10-05T13:17-07:00">7m</time></li>
       </ul>
       <div data-part="meters">
@@ -214,7 +214,7 @@
       <div data-part="body" id="body-scribe">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Failed since: 08:16"><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg><time datetime="2026-10-05T08:16-07:00" data-part="elapsed">4h 54m</time></li>
-        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -243,9 +243,11 @@
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="false"><svg class="nw-icon" data-icon="plus" aria-hidden="true"><use href="#i-plus"/></svg><span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model"><option value="claude-fable-5-1">Fable 5.1</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-4-5-20251001">Haiku 4.5</option></select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel"><option value="gpt-6.2-sol">GPT-6.2-Sol</option><option value="gpt-6.2-astra">GPT-6.2-Astra</option><option value="gpt-6.1-terra">GPT-6.1 Terra</option></select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg> Sleep <input type="time" data-field="sleep" value="02:00" disabled></label>
           <label><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg> Wake <input type="time" data-field="wake" value="08:00" disabled></label></div>
@@ -276,7 +278,7 @@
       <div data-part="body" id="body-scout">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Sleeping since: 12:00, folded"><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg><time datetime="2026-10-05T12:00-07:00" data-part="elapsed">1h 10m</time></li>
-        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next wake: 18:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-05T18:00-07:00" data-part="countdown">4h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next wake: 18:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-05T18:00-07:00" data-part="countdown">4h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -305,9 +307,11 @@
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="false"><svg class="nw-icon" data-icon="plus" aria-hidden="true"><use href="#i-plus"/></svg><span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model"><option value="claude-fable-5-1">Fable 5.1</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-4-5-20251001">Haiku 4.5</option></select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel"><option value="gpt-6.2-sol">GPT-6.2-Sol</option><option value="gpt-6.2-astra">GPT-6.2-Astra</option><option value="gpt-6.1-terra">GPT-6.1 Terra</option></select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg> Sleep <input type="time" data-field="sleep" value="02:00" disabled></label>
           <label><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg> Wake <input type="time" data-field="wake" value="08:00" disabled></label></div>
@@ -436,7 +440,7 @@
       <div data-part="body" id="body-belled">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Up since: 02:00"><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg><time datetime="2026-10-05T02:00-07:00" data-part="elapsed"></time></li>
-        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -473,7 +477,7 @@
       <div data-part="body" id="body-folding">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Up since: 02:00"><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg><time datetime="2026-10-05T02:00-07:00" data-part="elapsed"></time></li>
-        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -510,7 +514,7 @@
       <div data-part="body" id="body-waking">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Waking since: 02:00"><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg><time datetime="2026-10-05T02:00-07:00" data-part="elapsed"></time></li>
-        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -547,7 +551,7 @@
       <div data-part="body" id="body-orphaned">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Orphaned since: 02:00"><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg><time datetime="2026-10-05T02:00-07:00" data-part="elapsed"></time></li>
-        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -584,7 +588,7 @@
       <div data-part="body" id="body-down">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Down since: 02:00"><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg><time datetime="2026-10-05T02:00-07:00" data-part="elapsed"></time></li>
-        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         
       </ul>
       <div data-part="meters">
@@ -622,7 +626,7 @@
       <div data-part="body" id="body-settings">
       <ul data-part="facts">
         <li data-part="uptime" data-tip="Up since: 12:29, emergency wake"><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg><time datetime="2026-10-05T12:29-07:00" data-part="elapsed">41m</time></li>
-        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next bell: 02:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-06T02:00-07:00" data-part="countdown">12h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
+        <li data-part="next" data-action="arm-lane" aria-pressed="true" data-tip="Next bell: 02:00. Click to disarm."><svg class="nw-icon" data-icon="bell" aria-hidden="true"><use href="#i-bell"/></svg><time datetime="2026-10-06T02:00-07:00" data-part="countdown">12h 50m</time></li><li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on."><svg class="nw-icon" data-icon="cycle" aria-hidden="true"><use href="#i-cycle"/></svg></li>
         <li data-part="fold-request" data-phase="requested" data-tip="Force fold: if settings hasn't folded by then, they're folded anyway"><svg class="nw-icon" data-icon="fold" aria-hidden="true"><use href="#i-fold"/></svg><span>Bell rung · forcing in </span><time data-part="countdown" datetime="2026-10-05T13:17-07:00">7m</time></li>
       </ul>
       <div data-part="meters">
@@ -652,9 +656,11 @@
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="true"><svg class="nw-icon" data-icon="plus" aria-hidden="true"><use href="#i-plus"/></svg><span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model"><option value="claude-fable-5-1">Fable 5.1</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-4-5-20251001">Haiku 4.5</option></select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel"><option value="gpt-6.2-sol">GPT-6.2-Sol</option><option value="gpt-6.2-astra">GPT-6.2-Astra</option><option value="gpt-6.1-terra">GPT-6.1 Terra</option></select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg> Sleep <input type="time" data-field="sleep" value="02:00" disabled></label>
           <label><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg> Wake <input type="time" data-field="wake" value="08:00" disabled></label></div>
@@ -678,9 +684,11 @@
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="true"><svg class="nw-icon" data-icon="plus" aria-hidden="true"><use href="#i-plus"/></svg><span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model"><option value="claude-fable-5-1">Fable 5.1</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-4-5-20251001">Haiku 4.5</option></select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel"><option value="gpt-6.2-sol">GPT-6.2-Sol</option><option value="gpt-6.2-astra">GPT-6.2-Astra</option><option value="gpt-6.1-terra">GPT-6.1 Terra</option></select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label><svg class="nw-icon" data-icon="moon" aria-hidden="true"><use href="#i-moon"/></svg> Sleep <input type="time" data-field="sleep" value="02:00" disabled></label>
           <label><svg class="nw-icon" data-icon="sun" aria-hidden="true"><use href="#i-sun"/></svg> Wake <input type="time" data-field="wake" value="08:00" disabled></label></div>

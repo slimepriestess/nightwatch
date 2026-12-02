@@ -159,7 +159,7 @@ const STATE_WORD = {
   orphaned: 'Orphaned', failed: 'Needs you', down: 'Down',
 };
 const STAGE_TIP = {
-  cycling: 'Midday fold: folding at their own seam, then reopening right away',
+  cycling: 'Context fold: folding at their own seam, then reopening right away',
   finishing: 'Folded; the window closes once the session goes quiet',
   closed: 'Window closed; reopening next',
   launching: 'Reopening: the fresh window is launching',
@@ -267,16 +267,16 @@ function schedule_fields(L) {
 function fold_request(L, nowIso) {
   const fr = L.foldRequest;
   if (!fr) return '';
-  const what = fr.tier ? 'Midday fold' : 'Force fold';
+  const what = fr.tier ? 'Context fold' : 'Force fold';
   if (fr.phase === 'requested') {
     // A soft midday request (Ra, 10/12) has no deadline: no countdown, no force.
     if (!fr.deadline) {
-      return `<li data-part="fold-request" data-phase="requested" data-tip="Midday fold: ${esc(laneName(L))} folds at their own seam, then reopens right away">${icon('fold')}`
-        + `<span>Midday fold · at their own seam</span></li>`;
+      return `<li data-part="fold-request" data-phase="requested" data-tip="Context fold: ${esc(laneName(L))} folds at their own seam, then reopens right away">${icon('fold')}`
+        + `<span>Context fold · at their own seam</span></li>`;
     }
     const mins = Math.max(0, Math.floor((Date.parse(fr.deadline) - Date.parse(nowIso)) / 60000));
     return `<li data-part="fold-request" data-phase="requested" data-tip="${what}: if ${esc(laneName(L))} hasn't folded by then, they're folded anyway">${icon('fold')}`
-      + `<span>${fr.tier ? 'Midday fold' : 'Bell rung'} · forcing in </span><time data-part="countdown" datetime="${esc(fr.deadline)}">${mins}m</time></li>`;
+      + `<span>${fr.tier ? 'Context fold' : 'Bell rung'} · forcing in </span><time data-part="countdown" datetime="${esc(fr.deadline)}">${mins}m</time></li>`;
   }
   // After the fold the row walks the cycle's real phases (Ra, 12/1): the
   // old card declared "waking fresh" at the fold, eight minutes before the
@@ -421,9 +421,11 @@ function add_slot(open_ = false, sc = { sleep: '02:00', wake: '08:00' }, step = 
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="${open_ ? 'true' : 'false'}">${icon('plus')}<span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model">${model_opts()}</select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel">${codex_model_opts()}</select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label>${icon('moon')} Sleep <input type="time" data-field="sleep" value="${esc(sc.sleep)}" disabled></label>
           <label>${icon('sun')} Wake <input type="time" data-field="wake" value="${esc(sc.wake)}" disabled></label></div>
@@ -540,8 +542,8 @@ function lane_card(L, nowIso = null, tz = undefined) {
   const mc = L.midday;
   const pct = (v, d) => Math.round((v ?? d) * 100);
   const mid = mc
-    ? `<li data-part="midday" data-action="toggle-midday" aria-pressed="true" data-tip="Midday cycle on: a soft bell at ${pct(mc.softPct, 0.85)}% of the window, an urgent one at ${pct(mc.urgentPct, 0.95)}%. Click to turn off.">${icon('cycle')}</li>`
-    : `<li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Midday cycle off: they fold only at the nightly bell. Click to turn on.">${icon('cycle')}</li>`;
+    ? `<li data-part="midday" data-action="toggle-midday" aria-pressed="true" data-tip="Context cycle on: a soft bell at ${pct(mc.softPct, 0.85)}% of the window, an urgent one at ${pct(mc.urgentPct, 0.95)}%. Click to turn off.">${icon('cycle')}</li>`
+    : `<li data-part="midday" data-action="toggle-midday" aria-pressed="false" data-tip="Context cycle off: they fold only at the nightly bell. Click to turn on.">${icon('cycle')}</li>`;
   // Accordion. The viewer opens any lane with an un-acked alarm: trouble
   // never hides behind a closed card.
   const open_ = (L.open || red) ? 'true' : 'false';

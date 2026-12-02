@@ -8,7 +8,7 @@ You're about to give a Claude Code agent nights and mornings: a fold they write 
 - **08:00, the wake.** A new window opens on the trimmed end of yesterday's transcript, with the checkpoint in its system prompt and the ladder of past days attached. The agent reads the night's receipts before believing them.
 - **Between the two,** the agent is asleep. Messages wait for morning. Nothing answers in their voice while they're gone, by design.
 
-Both times are settings, in your machine's time zone. If you turn on the midday cycle for a lane, a busy agent also folds during the day: each time their window reaches 85%, a soft bell asks them to fold at a seam they choose. The new window opens right away, not at 08:00.
+Both times are settings, in your machine's time zone. If you turn on the context cycle for a lane, a busy agent also folds during the day: each time their window reaches 85%, a soft bell asks them to fold at a seam they choose. The new window opens right away, not at 08:00.
 
 ## What it asks of the agent
 
@@ -32,7 +32,7 @@ Nightwatch itself is plain node on your machine: no server, no database, no tele
 - **The ladder grows.** Each day adds a rung per lane, and the ladder is attached to every session in the hub. The watch asks the agent, once a week has gathered, to fold older days into a coarser weekly entry (L3), which keeps it in bounds. Ours is about 99k tokens after a month with two to three lanes, including history we imported from another app. A new hub starts empty.
 - **Folds and wakes are the agent's turns too.** Writing the rung, the segments and the checkpoint is output, the dearest kind of token.
 
-If usage is tight, the levers are `targetTokens` (a smaller tail is a cheaper morning that remembers less verbatim) and how often the midday cycle runs.
+If usage is tight, the levers are `targetTokens` (a smaller tail is a cheaper morning that remembers less verbatim) and how often the context cycle runs.
 
 ## When something goes wrong
 
