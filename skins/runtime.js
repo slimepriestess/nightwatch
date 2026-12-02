@@ -997,7 +997,10 @@
   const HIT_SEL = ['.nw-app > .nw-head', '.nw-app > .nw-controls', '.nw-app > .nw-timeline', '.nw-app > .nw-log',
     '.nw-app > .nw-lanes .nw-lane', '.nw-app > .nw-lanes .nw-persona > [data-part="persona-card"]', '.nw-app > .nw-lanes > .nw-add-persona', '.nw-app > .nw-alarms > *', '.nw-app > .nw-confirm', '.nw-app > .nw-toast:not([hidden])',
     '.nw-head [data-part="view-menu"][data-open="true"]', '.nw-app > .nw-settings[data-open="true"]',
-    '.nw-app > .nw-setup[data-open="true"]'].join(', ');
+    '.nw-app > .nw-setup[data-open="true"]',
+    // Fullscreen fills the screen: the whole app takes clicks, or one on the empty room would fall through to a window
+    // behind Nightwatch (Sonnet's #112 question)
+    '.nw-app[data-full="true"]'].join(', ');
   let lastHit = '', hitQueued = false;
   function reportHits() {
     if (hitQueued) return;
