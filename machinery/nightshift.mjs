@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
-import { dropBellNote, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
+import { dropBellNote, staleClaims, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -530,6 +530,12 @@ function ringHermesBell(lane, sessionId, ritual, source, midday) {
   const sid8 = sessionId.slice(0, 8);
   const home = hermesHomeOf(lane);
   const plan = hermesBellPlan({ hermesHome: home, gateway: hermesGateway(home) });
+  // a bell some gateway claimed and never finished (it died between claim and inject) is never rung again: say so
+  const stale = staleClaims(home);
+  if (stale.length) {
+    log(`STALE BELL CLAIM for ${lane}: ${stale.map((c) => `${c.name} (${Math.round(c.ageMs / 60_000)} min)`).join(', ')} — a gateway claimed it and never injected it; that bell went unheard`);
+    emitEvent('bell-claim-stale', { lane, claims: stale.map((c) => c.name), alarm: true });
+  }
   if (plan.act === 'skip') {
     log(`no bell for ${lane}: hermes session ${sid8}… has no live gateway — a note would wait for a later session; the orphan floor holds while its row can be read`);
     emitEvent('bell-unheard', { lane, session: sessionId, reason: plan.why });

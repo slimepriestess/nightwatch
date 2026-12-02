@@ -128,6 +128,16 @@ try {
     assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-failed".*"alarm":true/);
   });
 
+  await check('--ring with a stale claim in the spool: says that earlier bell went unheard (Sonnet\'s #105 ask)', async () => {
+    const h = await hub();
+    const spool = join(h.home, 'nightwatch-spool'); mkdirSync(spool, { recursive: true });
+    const f = join(spool, '.claimed-4242-1-bell.txt'); writeFileSync(f, '\nold bell');
+    const { utimesSync } = await import('node:fs'); const t = new Date(Date.now() - 20 * 60_000); utimesSync(f, t, t);
+    const r = nightshift(h, '--ring', 'lark');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(readFileSync(h.log, 'utf8'), /STALE BELL CLAIM for lark: \.claimed-4242-1-bell\.txt \(20 min\)/);
+    assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-claim-stale".*"alarm":true/);
+  });
   await check('--ring when the note can\'t be written: a loud bell-failed, not a quiet log (Sonnet\'s N12)', async () => {
     const h = await hub();
     writeFileSync(join(h.home, 'nightwatch-spool'), 'a file where the spool directory should be');

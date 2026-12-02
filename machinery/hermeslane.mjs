@@ -10,7 +10,7 @@
 // hermes_home}. start_time is Hermes's guard against a recycled pid (gateway/status.py _get_process_start_time): clock
 // ticks since boot from /proc on Linux, and on macOS the process's start in epoch centiseconds (RAN 12/01: recorded
 // 1796192060.48 s, `ps -o lstart=` 1796192060 s). We check the same pair Hermes does, with ps on macOS.
-import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -99,7 +99,10 @@ export function hermesSessionRow(hermesHome, sessionId) {
     // Epoch seconds, or null: a blank or junk value is unreadable, never 0 (which would read as quiet since 1970, the
     // direction that closes a window: Sonnet's H15).
     const secs = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null;
-    const last = secs(r.last_activity_at) ?? secs(r.started_at);
+    // started_at only for a session never spoken to (Hermes writes NULL there). A value present but unreadable (blank,
+    // junk, 0, negative) is unknown: a tail session recurs across nights, so its started_at is days back and would read a
+    // working window as quiet for days (Sonnet's #105 re-check).
+    const last = r.last_activity_at === null || r.last_activity_at === undefined ? secs(r.started_at) : secs(r.last_activity_at);
     return { lastActivityMs: last === null ? null : last * 1000, endedAt: r.ended_at ?? null };
   } catch { return null; } finally { try { db?.close(); } catch {} }
 }
@@ -238,6 +241,21 @@ export function hermesBellPlan({ hermesHome, gateway }) {
 }
 
 export const BELL_SPOOL = 'nightwatch-spool';
+
+/** Bells a gateway claimed and never finished: `.claimed-<pid>-<name>.txt` files in the lane's spool older than
+ *  `olderMs`, as [{name, ageMs}]. The plugin never rings a claim again (a claim is another process's; Sonnet's #105
+ *  read), so a gateway that died between claim and inject leaves its bell unheard: this makes that trade visible. */
+export function staleClaims(hermesHome, { now = Date.now(), olderMs = 5 * 60_000 } = {}) {
+  if (!hermesHome) return [];
+  const dir = join(hermesHome, BELL_SPOOL);
+  let names = [];
+  try { names = readdirSync(dir).filter((n) => n.startsWith('.claimed-')); } catch { return []; }
+  const out = [];
+  for (const name of names.sort()) {
+    try { const ageMs = now - statSync(join(dir, name)).mtimeMs; if (ageMs >= olderMs) out.push({ name, ageMs }); } catch {}
+  }
+  return out;
+}
 
 /** Drop a bell note where the lane's nightwatch-bell plugin watches. Atomic: written beside the spool's *.txt glob
  *  under a name the plugin ignores, then renamed in, so the plugin never reads half a note. The first line is the
