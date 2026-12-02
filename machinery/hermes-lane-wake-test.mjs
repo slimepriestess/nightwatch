@@ -143,6 +143,16 @@ try {
     assert.equal(res.status, 7, res.stdout + res.stderr);
     assert.match(log(r), /context_file_max_chars/);
   });
+  check('a wake whose registry entry can\'t be written fails (exit 7) without launching: an unconfirmable wake would be relaunched', () => {
+    const r = mk();
+    chmodSync(join(r, 'wakecycle'), 0o555);
+    try {
+      const res = wake(r);
+      assert.equal(res.status, 7, res.stdout + res.stderr);
+      assert.match(log(r), /WAKE FAILED for main: couldn't register/);
+      assert.doesNotMatch(read(r, 'hermes.calls') ?? '', /launch/);
+    } finally { chmodSync(join(r, 'wakecycle'), 0o755); }
+  });
   check('already awake: a registered live hermes wake for the lane (its wake.sh, still waiting) refuses a second wake (exit 5)', () => {
     const r = mk();
     const p = spawn('sleep', ['30'], { argv0: `sh /x/machinery/wake.sh main`, stdio: 'ignore' });
