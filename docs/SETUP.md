@@ -389,7 +389,8 @@ kinds of fields:
     "hermesHome": "~/hubs/mine/hermes/ada",  // its sessions, its key, its config
     "hermesBin": "~/.local/bin/hermes",       // the hermes this lane runs — a
     // hand-written lane needs BOTH named (sleep and wake refuse without them);
-    // Add agent resolves the bin for you and writes it here
+    // Add agent resolves the bin for you and writes it here, and a hub-wide
+    // paths.hermesBin, when set, is what it resolves from first
     // targetTokens may be left out: Add agent takes half the model's
     // window from OpenRouter's public list, capped at 250k
   }
@@ -439,10 +440,10 @@ Things a Hermes household should know, each from a probe:
   these lanes speak), and the house keeps that on purpose:
   folding takes old turns out of view; it doesn't strip the thinking
   from the ones that stay.
-- **The morning is witnessed here too**, from the rebuilt system
-  prompt after the first post-fold turn — Hermes rebuilds the prompt
-  before persisting, so the witness reads what the model was actually
-  given, not what a file recorded.
+- **The morning is witnessed here too**: after the first post-fold
+  turn, the watch reads the system prompt Hermes stored for that turn
+  — the one it rebuilds at the turn, not SOUL.md on disk — and checks
+  the checkpoint is in it.
 
 Not yet, said plainly: a Hermes lane speaks OpenRouter only today (the
 wake refuses any other provider in its config), and no Hermes lane has
