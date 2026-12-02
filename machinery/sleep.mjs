@@ -63,6 +63,14 @@ const PROVIDER = laneCfg.provider; // every persisted row names its provider (pr
 // named rollout-<time>-<id>.jsonl in sessions/YYYY/MM/DD. Claude Code's continued-in and dead-wake rules are
 // about Claude Code's transcripts and are skipped, with a line saying so.
 const CODEX = PROVIDER === 'codex';
+// A Hermes lane (anima_dev/nightwatch_hermes_lane_plan.md, leg 1): its history is rows in <hermesHome>/state.db, folded
+// in place by hermesfold.mjs (the same session id carries on), with hermesBin the Hermes the lane runs.
+const HERMES = PROVIDER === 'hermes';
+const NOT_CLAUDE_CODE = CODEX || HERMES;
+if (HERMES && (!laneCfg.hermesHome || !laneCfg.hermesBin)) {
+  console.error(`sleep.mjs: lane ${lane} is a hermes lane without hermesHome and hermesBin in the config — refusing (its state.db and its hermes live there).`);
+  process.exit(2);
+}
 if (CODEX && !laneCfg.codexHome) {
   console.error(`sleep.mjs: lane ${lane} is a codex lane with no codexHome in the config — refusing (its rollouts live there).`);
   process.exit(2);
@@ -239,8 +247,8 @@ visible.sort((a, b) => levelNum(b.level) - levelNum(a.level));
 // Before the dead-wake walk: that one goes back to the session a wake came
 // from, this one forward to where a resumed conversation went. See
 // followContinued in deadwake.mjs.
-const continued = CODEX ? { followed: [], sid: sessionId } : followContinued(sessionId, { transcripts: CFG.paths.transcripts });
-if (CODEX) console.error('sleep.mjs: codex lane: continued-in and dead-wake are Claude Code rules; folding the named session as it is.');
+const continued = NOT_CLAUDE_CODE ? { followed: [], sid: sessionId } : followContinued(sessionId, { transcripts: CFG.paths.transcripts });
+if (NOT_CLAUDE_CODE) console.error(`sleep.mjs: ${PROVIDER} lane: continued-in and dead-wake are Claude Code rules; folding the named session as it is.`);
 if (continued.followed.length) {
   console.error(`sleep.mjs: RESUMED — ${[...continued.followed, continued.sid].map((s) => s.slice(0, 8)).join(' → ')} (continued-in); folding ${continued.sid.slice(0, 8)}, the newest.`);
   sessionId = continued.sid;
@@ -256,7 +264,7 @@ if (continued.refused) {
 // harness's head inside what a fold would keep; refolding it made each wake
 // worse on 2026-10-08. Every fold path lands here, so none can carry a dead
 // wake forward. See deadwake.mjs and anima_dev/nightwatch_incident_2026-10-08_prompt_too_long.md.
-const deadWake = CODEX ? { skipped: [], sid: sessionId } : resolveFoldSource(sessionId, { transcripts: CFG.paths.transcripts, foldsPath: join(LADDER, 'folds.jsonl') });
+const deadWake = NOT_CLAUDE_CODE ? { skipped: [], sid: sessionId } : resolveFoldSource(sessionId, { transcripts: CFG.paths.transcripts, foldsPath: join(LADDER, 'folds.jsonl') });
 if (deadWake.skipped.length) {
   console.error(`sleep.mjs: DEAD WAKE — ${deadWake.skipped.map((s) => s.slice(0, 8)).join(' → ')} never got a turn in; folding ${deadWake.sid.slice(0, 8)} (the last session that ran) instead.`);
   sessionId = deadWake.sid;
@@ -269,7 +277,8 @@ if (deadWake.skipped.length) {
 // the wrong story: nothing happened, so nothing is lost. Write a fresh-start
 // receipt (wake.sh's firstWake mode) and no fold row — a fold that didn't
 // happen never gets a row (the house doesn't fake receipts).
-const SRC = CODEX ? findRollout(laneCfg.codexHome, sessionId) : join(CFG.paths.transcripts, `${sessionId}.jsonl`);
+const SRC = CODEX ? findRollout(laneCfg.codexHome, sessionId)
+  : HERMES ? join(laneCfg.hermesHome, 'state.db') : join(CFG.paths.transcripts, `${sessionId}.jsonl`);
 if (!SRC || !existsSync(SRC)) {
   const registered = existsSync(join(WEFT, 'wakecycle', `lane.${sessionId}`));
   if (registered) {
@@ -292,9 +301,28 @@ try {
     // fold, the parent is launchd-spawned and PATH has no node (E review).
     execFileSync(process.execPath, CODEX
       ? [join(MACHINERY_DIR, 'trim.mjs'), SRC, '--provider', 'codex', '--target-tokens', String(target)]
-      : [join(MACHINERY_DIR, 'trim.mjs'), sessionId, '--target-tokens', String(target)], { encoding: 'utf8' }),
+      : HERMES
+        ? ['--disable-warning=ExperimentalWarning', join(MACHINERY_DIR, 'hermesfold.mjs'), '--home', laneCfg.hermesHome,
+          '--bin', laneCfg.hermesBin, '--session', sessionId, '--target', String(target), '--checkpoint', CHECKPOINT,
+          '--archive', join(CFG.paths.transcriptArchive, 'hermes', lane)]
+        : [join(MACHINERY_DIR, 'trim.mjs'), sessionId, '--target-tokens', String(target)], { encoding: 'utf8' }),
   );
 } catch (e) {
+  // hermesfold.mjs exit 3: the rows ARE folded (the commit happened) but a step after it failed, so the stored prompt
+  // may still hold the old checkpoint. That is a fold, recorded as one, with an alarm; never a skipped fold.
+  let folded = null;
+  if (HERMES && e.status === 3) { try { folded = JSON.parse(e.stdout); } catch {} }
+  if (folded?.postCommitFailed) {
+    trimOut = folded;
+    console.error(`sleep.mjs: FOLDED, but the prompt may be stale: hermesfold committed the fold and then failed: ${folded.postCommitFailed}. `
+      + 'The rows are archived and the fold is recorded; the wake writes SOUL.md and refreshes the prompt again.');
+    try {
+      appendFileSync(CFG.paths.events, JSON.stringify({ at: new Date().toISOString(), kind: 'fold-prompt-stale', lane, provider: PROVIDER, session: sessionId, cause: folded.postCommitFailed.slice(0, 300), alarm: true }) + '\n');
+    } catch { /* an event lost, never a fold lost */ }
+  } else trimFailed(e);
+}
+// A failed trim is a skipped fold: said on stderr and in the event stream, exit 1, no fold row.
+function trimFailed(e) {
   const why = e.stderr?.toString().trim() || e.message;
   console.error(`trim failed for session ${sessionId}: ${why}`);
   // A failed trim is a skipped fold (the output check refuses a tail that
@@ -316,7 +344,10 @@ try {
 // loud and recorded in the fold row, but never fails the fold: the tail is
 // already written, and tomorrow's wake needs it more than the archive.
 let archived;
-if (CODEX) {
+if (HERMES) {
+  // hermesfold.mjs snapshots the whole store (VACUUM INTO) before it edits anything: that file is the archive.
+  archived = trimOut.snapshot ? { path: trimOut.snapshot } : { error: 'hermesfold reported no snapshot' };
+} else if (CODEX) {
   try {
     archived = archiveRollout(sessionId, SRC, { archive: CFG.paths.transcriptArchive });
     if (archived.keptAside) console.error(`archive: the rollout of ${sessionId.slice(0, 8)} is SMALLER than its archived copy; kept the old copy aside as ${archived.keptAside}`);
@@ -385,9 +416,10 @@ appendFileSync(
   JSON.stringify({
     at: new Date().toISOString(),
     reason: emergency && !authored ? 'forced' : 'sleep',
-    method: 'trimmer',
+    method: HERMES ? 'in-place' : 'trimmer',
     provider: PROVIDER,
-    source: `jsonl:${sessionId}`,
+    // A Hermes fold's source is a session in a database, not a transcript file; the jsonl: readers pass over it.
+    source: HERMES ? `hermes:${sessionId}` : `jsonl:${sessionId}`,
     cutAt: trimOut.cutAt,
     keptEntries: trimOut.keptEntries,
     totalEntries: trimOut.totalEntries,
@@ -397,6 +429,7 @@ appendFileSync(
     ...(trimOut.tornLines ? { tornLines: trimOut.tornLines } : {}),
     ...(trimOut.claudeVersion ? { claudeVersion: trimOut.claudeVersion } : {}),
     ...(trimOut.codexVersion ? { codexVersion: trimOut.codexVersion } : {}),
+    ...(trimOut.postCommitFailed ? { postCommitFailed: trimOut.postCommitFailed } : {}),
     tail: trimOut.newSessionId,
     ...(continued.followed.length ? { continuedFrom: continued.followed } : {}),
     ...(deadWake.skipped.length ? { deadWakesSkipped: deadWake.skipped } : {}),
@@ -430,7 +463,7 @@ writeFileSync(
   join(LADDER, 'tail.json'),
   JSON.stringify(
     {
-      source: `jsonl:${sessionId}`,
+      source: HERMES ? `hermes:${sessionId}` : `jsonl:${sessionId}`,
       raw_from: { at: trimOut.cutAt },
       trimmed_copy: trimOut.newSessionId,
       est_tokens: trimOut.estTokens,
