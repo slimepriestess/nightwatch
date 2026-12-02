@@ -54,7 +54,8 @@ const checkpoint = readFileSync(CHECKPOINT, 'utf8');
   } finally { ro.close(); }
 }
 // P3: with no explicit cap the default scales with the model's window and can drop the checkpoint's middle.
-const capLine = readFileSync(join(HOME, 'config.yaml'), 'utf8').match(/^context_file_max_chars:\s*(\d+)\s*$/m);
+// YAML takes the last of a duplicated key, so the check reads the last line too.
+const capLine = [...readFileSync(join(HOME, 'config.yaml'), 'utf8').matchAll(/^context_file_max_chars:\s*(\d+)\s*$/gm)].at(-1);
 if (!capLine) refuse('config.yaml sets no context_file_max_chars (the default can cut the checkpoint\'s middle, probe P3)');
 if (Number(capLine[1]) < checkpoint.length) refuse(`context_file_max_chars ${capLine[1]} is smaller than the checkpoint (${checkpoint.length} chars)`);
 // SOUL.md is replaced after COMMIT, so anything that would stop the replace is refused here, before anything moves.
