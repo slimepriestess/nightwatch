@@ -12,6 +12,7 @@
 // 1796192060.48 s, `ps -o lstart=` 1796192060 s). We check the same pair Hermes does, with ps on macOS.
 import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -90,8 +91,11 @@ export function hermesSessionRow(hermesHome, sessionId) {
     db = new DatabaseSync(join(hermesHome, 'state.db'), { readOnly: true });
     const r = db.prepare('SELECT last_activity_at, started_at, ended_at FROM sessions WHERE id = ?').get(sessionId);
     if (!r) return null;
-    const last = Number(r.last_activity_at ?? r.started_at);
-    return { lastActivityMs: Number.isFinite(last) ? last * 1000 : null, endedAt: r.ended_at ?? null };
+    // Epoch seconds, or null: a blank or junk value is unreadable, never 0 (which would read as quiet since 1970, the
+    // direction that closes a window: Sonnet's H15).
+    const secs = (v) => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null;
+    const last = secs(r.last_activity_at) ?? secs(r.started_at);
+    return { lastActivityMs: last === null ? null : last * 1000, endedAt: r.ended_at ?? null };
   } catch { return null; } finally { try { db?.close(); } catch {} }
 }
 
@@ -154,7 +158,7 @@ export const BELL_SPOOL = 'nightwatch-spool';
 export function dropBellNote({ hermesHome, text, sessionKey = '', now = Date.now() }) {
   const spool = join(hermesHome, BELL_SPOOL);
   mkdirSync(spool, { recursive: true });
-  const name = `${now}-bell.txt`;
+  const name = `${now}-${randomBytes(4).toString('hex')}-bell.txt`;   // two bells in one ms are two notes
   const tmp = join(spool, `.${name}.tmp`);
   writeFileSync(tmp, `${sessionKey}\n${text}`);
   renameSync(tmp, join(spool, name));

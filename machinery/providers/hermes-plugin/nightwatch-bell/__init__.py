@@ -63,7 +63,9 @@ def ring_one(note, inject, pid=None):
 
 
 def ring_all(spool, inject, pid=None):
-    return [ring_one(f, inject, pid) for f in sorted(Path(spool).glob("*.txt"))]
+    # [!.]: pathlib's glob lists dotfiles, and a claimed note (.claimed-<pid>-<name>.txt) is another process's (Sonnet's
+    # #105 read: two gateways injected one note twice). A claim left by a crash stays, as evidence, never rung again.
+    return [ring_one(f, inject, pid) for f in sorted(Path(spool).glob("[!.]*.txt"))]
 
 
 def register(ctx):
