@@ -13,7 +13,7 @@
  * Usage (from inside the session that is going to sleep):
  *   node sleep.mjs [--session <id>] [--target-tokens 250000] [--no-rung]
  */
-import { readFileSync, writeFileSync, existsSync, appendFileSync, copyFileSync, statSync, readdirSync, openSync, closeSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, appendFileSync, copyFileSync, statSync, readdirSync, openSync, closeSync, unlinkSync } from 'node:fs';
 import { rungHealth } from './rung-health.mjs';
 import { execFileSync, spawn } from 'node:child_process';
 import { join } from 'node:path';
@@ -304,7 +304,25 @@ if (!SRC || !existsSync(SRC)) {
 // nightshift's close does (so nothing typed into it starts a new gateway mid-fold), then folds. The checkpoint the
 // agent writes after this, in the same turn, is the one folded.
 const DETACHED = args.includes('--detached');
+// One waiter per lane and session: the ritual run twice in a turn would otherwise fold twice (two rows, two archives;
+// Sonnet's #105 re-check). Its pid file names it; a pid counts only while it is still a detached sleep.mjs for this
+// session (a recycled pid is someone else).
+const WAIT_FILE = join(WEFT, 'wakecycle', `hermes-fold.${lane}.${sessionId}.pid`);
+const waitingPid = () => {
+  try {
+    const pid = Number(readFileSync(WAIT_FILE, 'utf8').trim());
+    if (!(pid > 1)) return null;
+    const cmd = execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim();
+    return /sleep\.mjs/.test(cmd) && cmd.includes('--detached') && cmd.includes(sessionId) ? pid : null;
+  } catch { return null; }
+};
+if (HERMES && DETACHED) process.on('exit', () => { try { if (readFileSync(WAIT_FILE, 'utf8').trim() === String(process.pid)) unlinkSync(WAIT_FILE); } catch {} });
 if (HERMES && !DETACHED && hermesGateway(laneCfg.hermesHome)) {
+  const already = waitingPid();
+  if (already) {
+    console.log(`sleep.mjs: a fold is already waiting for this session (pid ${already}); it runs when this turn ends. Nothing more was started.`);
+    process.exit(0);
+  }
   const logFile = join(WEFT, 'wakecycle', `hermes-fold.${lane}.log`);
   const fd = openSync(logFile, 'a');
   const rest = [];
@@ -312,6 +330,7 @@ if (HERMES && !DETACHED && hermesGateway(laneCfg.hermesHome)) {
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest, '--session', sessionId, '--detached'],
     { detached: true, stdio: ['ignore', fd, fd], cwd: process.cwd(), env: process.env });
   child.unref(); closeSync(fd);
+  writeFileSync(WAIT_FILE, `${child.pid}\n`);
   console.log(`sleep.mjs: ${lane}'s gateway is serving this turn, so the fold runs when this turn ends (a turn can't stop its own gateway). `
     + `It is waiting in the background (pid ${child.pid}); its log is ${logFile}. Finish the ritual in this turn: the checkpoint you write now is the one folded.`);
   process.exit(0);
