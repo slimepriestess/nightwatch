@@ -884,7 +884,7 @@ body { color: var(--nw-ink); }
 .nw-lane [data-part="state"] i { display: inline-grid; place-items: center; width: 19px; height: 19px; padding: 0; border-radius: 1px; background: transparent !important;
   border: 1px solid var(--lit, var(--vf)); font: 400 13px/1 var(--wd-dot); font-style: normal; text-align: center;
   color: var(--lit, var(--vf)); text-shadow: 0 0 1px var(--lit, var(--vf)), 0 0 6px var(--halo, var(--vf-b)); box-shadow: 0 0 6px -1px var(--halo, var(--vf-b)), inset 0 0 6px -3px var(--halo, var(--vf-b)) !important; }
-.nw-lane [data-part="state"] i::before { content: "起"; display: block; line-height: 1; translate: 0 .5px; } /* the glyph centred in its box */
+.nw-lane [data-part="state"] i::before { content: "起"; display: block; line-height: 1; translate: .5px -.5px; } /* measured: DotGothic16 sits low in its em */ /* the glyph centred in its box */
 .nw-lane[data-state="sleeping"] [data-part="state"] i::before { content: "眠"; }
 .nw-lane[data-state="belled"] [data-part="state"] i::before { content: "鈴"; }
 .nw-lane:is([data-state="folding"], [data-stage]) [data-part="state"] i::before { content: "畳"; }
