@@ -29,7 +29,7 @@ const ev = async (expr) => {
 };
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1512, height: 945, deviceScaleFactor: 1, mobile: false });
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errs=[];addEventListener('error',e=>__errs.push(e.message+' @'+e.lineno));if(location.search.includes('shell=tauri'))window.NW_SHELL='tauri';` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errs=[];addEventListener('error',e=>__errs.push(e.message+' @'+e.lineno));if(location.search.includes('shell=tauri')){window.NW_SHELL='tauri';window.__hits=[];window.NW_HOST={act:()=>Promise.resolve({}),hitRects:(r)=>{window.__hits=r}}}` });
 const go = async (url) => { await send('Page.navigate', { url }); await sleep(1200); };
 let pass = 0, fail = 0;
 const check = async (name, expr, want) => {
@@ -95,6 +95,13 @@ try {
     checkVal("served, as the app: control, Horizontal's head starts a drag", await drags(), true);
     await ev(pick('layout', 'full')); await sleep(300);
     checkVal("served, as the app: Fullscreen's head starts none (it fills the screen)", await drags(), false);
+    // The canvas passes clicks through everywhere but the regions the page reports: in Fullscreen the whole app is one
+    // (a click on the empty room must not fall through to a window behind Nightwatch; Sonnet's #112 question).
+    const covers = `(()=>{const a=document.querySelector('.nw-app').getBoundingClientRect();return (window.__hits||[]).some(([x,y,w,h])=>x<=a.left+1&&y<=a.top+1&&x+w>=a.right-1&&y+h>=a.bottom-1)})()`;
+    await sleep(300);
+    await check("served, as the app: Fullscreen reports the whole app as clickable", covers, true);
+    await ev(pick('layout', 'row')); await sleep(400);
+    await check("served, as the app: control, Horizontal reports no region covering the whole app", covers, false);
     await ev(pick('layout', 'row')); await sleep(300);
   }
 } finally {
