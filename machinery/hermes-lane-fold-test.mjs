@@ -197,7 +197,9 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   // a pid file naming a live process that is not this session's waiter (a recycled pid; a stale file): no waiter is
   // waiting, so a new one starts (P2)
   const h = await liveHub({ window: false });
-  writeFileSync(join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`), `${process.pid}\n`);
+  const stalePid = join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`);
+  writeFileSync(stalePid, `${process.pid}\n`);
+  { const { utimesSync } = await import('node:fs'); const t = new Date(Date.now() - 60_000); utimesSync(stalePid, t, t); }   // stale files are old: a fresh one may be mid-start
   const r = sleep(h, '--wait-turn-ms', '3000');
   check('a stale pid file (a live pid that is not a waiter) doesn\'t stop a new waiter', r.status === 0 && /when this turn ends/.test(r.stdout + r.stderr) && !/already waiting/.test(r.stdout + r.stderr), (r.stdout + r.stderr).slice(-300));
   await until(() => existsSync(join(h.root, 'events.jsonl')), 15_000);   // let its waiter give up before cleanup
@@ -208,7 +210,9 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   const h = await liveHub({ window: false });
   const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)', '--', 'sleep.mjs', '--session', 'local-other', '--detached'], { stdio: 'ignore' }); procs.push(other);
   await pause(200);
-  writeFileSync(join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`), `${other.pid}\n`);
+  const otherPid = join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`);
+  writeFileSync(otherPid, `${other.pid}\n`);
+  { const { utimesSync } = await import('node:fs'); const t = new Date(Date.now() - 60_000); utimesSync(otherPid, t, t); }
   const r = sleep(h, '--wait-turn-ms', '3000');
   check('a pid file naming another session\'s sleep.mjs doesn\'t stop a new waiter (B3)', /when this turn ends/.test(r.stdout + r.stderr) && !/already waiting/.test(r.stdout + r.stderr), (r.stdout + r.stderr).slice(-200));
   await until(() => existsSync(join(h.root, 'events.jsonl')), 15_000);
@@ -223,7 +227,7 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
     let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => res({ code, out }));
   });
   const [a, b] = await Promise.all([run(), run()]);
-  const started = [a, b].filter((x) => /when this turn ends/.test(x.out)).length;
+  const started = [a, b].filter((x) => /the fold runs when this turn ends/.test(x.out)).length;
   const waiting = [a, b].filter((x) => /already waiting/.test(x.out)).length;
   check('two runs at the same instant: one starts the waiter, the other says it is already waiting', started === 1 && waiting === 1, [a.out.slice(-120), b.out.slice(-120)]);
   rmSync(join(h.home, '.turnlive'));

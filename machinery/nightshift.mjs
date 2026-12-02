@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
-import { dropBellNote, staleClaims, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
+import { BELL_SPOOL, dropBellNote, staleClaims, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -531,9 +531,15 @@ function ringHermesBell(lane, sessionId, ritual, source, midday) {
   const home = hermesHomeOf(lane);
   const plan = hermesBellPlan({ hermesHome: home, gateway: hermesGateway(home) });
   // a bell some gateway claimed and never finished (it died between claim and inject) is never rung again: say so
+  // Said once: each is renamed .reported-<name> (kept as evidence; the plugin and this scan pass it by).
   const stale = staleClaims(home);
   if (stale.length) {
-    log(`STALE BELL CLAIM for ${lane}: ${stale.map((c) => `${c.name} (${Math.round(c.ageMs / 60_000)} min)`).join(', ')} — a gateway claimed it and never injected it; that bell went unheard`);
+    const kept = stale.map((c) => {
+      const from = join(home, BELL_SPOOL, c.name), to = join(home, BELL_SPOOL, `.reported-${c.name}`);
+      try { renameSync(from, to); return `${c.name} (${Math.round(c.ageMs / 60_000)} min; kept as ${to})`; }
+      catch { return `${c.name} (${Math.round(c.ageMs / 60_000)} min; at ${from})`; }
+    });
+    log(`STALE BELL CLAIM for ${lane}: ${kept.join(', ')} — a gateway claimed it and never injected it, so that bell went unheard. Check the lane's day for a fold that didn't happen; delete the kept file once seen.`);
     emitEvent('bell-claim-stale', { lane, claims: stale.map((c) => c.name), alarm: true });
   }
   if (plan.act === 'skip') {

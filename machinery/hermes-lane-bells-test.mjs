@@ -136,7 +136,7 @@ try {
     const r = nightshift(h, '--ring', 'lark');
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const log = readFileSync(h.log, 'utf8');
-    assert.match(log, /STALE BELL CLAIM for lark: \.claimed-4242-1-bell\.txt \(20 min\)/);
+    assert.match(log, /STALE BELL CLAIM for lark: \.claimed-4242-1-bell\.txt \(20 min; kept as /);
     assert.ok(log.includes(join(spool, '.reported-.claimed-4242-1-bell.txt')), 'the line names where the evidence is kept');
     assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-claim-stale".*"alarm":true/);
     assert.ok(existsSync(join(spool, '.reported-.claimed-4242-1-bell.txt')) && !existsSync(f), 'kept, renamed as reported');

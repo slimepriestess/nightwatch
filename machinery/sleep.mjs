@@ -308,20 +308,31 @@ const DETACHED = args.includes('--detached');
 // Sonnet's #105 re-check). Its pid file names it; a pid counts only while it is still a detached sleep.mjs for this
 // session (a recycled pid is someone else).
 const WAIT_FILE = join(WEFT, 'wakecycle', `hermes-fold.${lane}.${sessionId}.pid`);
+// The file first names the run that claims it (written exclusively, so two runs at the same instant can't both start a
+// waiter; Sonnet's #105 re-check), then the waiter it starts. Either counts while it is a live sleep.mjs for this
+// session. A file younger than 5 s is never taken for stale: another run may be between creating it and writing it.
 const waitingPid = () => {
   try {
     const pid = Number(readFileSync(WAIT_FILE, 'utf8').trim());
     if (!(pid > 1)) return null;
     const cmd = execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim();
-    return /sleep\.mjs/.test(cmd) && cmd.includes('--detached') && cmd.includes(sessionId) ? pid : null;
+    return /sleep\.mjs/.test(cmd) && cmd.includes(sessionId) ? pid : null;
   } catch { return null; }
 };
+const claimWait = () => { try { writeFileSync(WAIT_FILE, `${process.pid}\n`, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
 if (HERMES && DETACHED) process.on('exit', () => { try { if (readFileSync(WAIT_FILE, 'utf8').trim() === String(process.pid)) unlinkSync(WAIT_FILE); } catch {} });
 if (HERMES && !DETACHED && hermesGateway(laneCfg.hermesHome)) {
-  const already = waitingPid();
-  if (already) {
-    console.log(`sleep.mjs: a fold is already waiting for this session (pid ${already}); it runs when this turn ends. Nothing more was started.`);
+  const alreadyWaiting = (pid) => {
+    console.log(`sleep.mjs: a fold is already waiting for this session (pid ${pid ?? '?'}); it runs when this turn ends. Nothing more was started.`);
     process.exit(0);
+  };
+  if (!claimWait()) {
+    const already = waitingPid();
+    if (already) alreadyWaiting(already);
+    let age = Infinity; try { age = Date.now() - statSync(WAIT_FILE).mtimeMs; } catch {}
+    if (age < 5_000) alreadyWaiting(null);              // claimed a moment ago by another run, mid-start
+    try { unlinkSync(WAIT_FILE); } catch {}             // a stale file (its waiter gone, or a recycled pid)
+    if (!claimWait()) alreadyWaiting(waitingPid());     // another run claimed it between our read and our unlink
   }
   const logFile = join(WEFT, 'wakecycle', `hermes-fold.${lane}.log`);
   const fd = openSync(logFile, 'a');
