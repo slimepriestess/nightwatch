@@ -407,9 +407,9 @@ curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --skip-
 It installs under `~/.hermes`, puts the `hermes` command in
 `~/.local/bin` (Add agent looks there as well), and adds `~/.local/bin`
 to your PATH in `~/.zshrc` and `~/.zprofile`. Without `--skip-setup`
-it also runs `hermes setup`, whose last questions offer to start a
-gateway at every login. A Nightwatch agent doesn't need that, and
-answering no is the right answer.
+it also runs `hermes setup`, and then `hermes gateway install` as a
+step of its own, which sets up a gateway that starts at every login.
+A Nightwatch agent needs neither, so keep `--skip-setup`.
 
 Add agent finds Hermes in this order: a `hermesBin` you name, the hub's
 `paths.hermesBin`, one beside the node Nightwatch runs on,

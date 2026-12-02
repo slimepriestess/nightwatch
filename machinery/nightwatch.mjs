@@ -24,7 +24,7 @@
  *
  * Written by: claude-fable-5, 2026-10-07
  */
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -379,7 +379,7 @@ function laneAddSteps(spec) {
   if (codex) codex.home = expand(codex.homeAsGiven);
   // A hermes agent gets its own HERMES_HOME (its sessions, its key, its config and the bell plugin), and runs the
   // hermes the spec or the hub names (paths.hermesBin), else the one beside node, else PATH's.
-  const hermes = lane.provider === 'hermes' ? { homeAsGiven: lane.hermesHome ?? join(hub, 'hermes', lane.id), bin: hermesBinFor(lane.hermesBin ?? cfg.paths?.hermesBin) } : null;
+  const hermes = lane.provider === 'hermes' ? { homeAsGiven: lane.hermesHome ?? join(hub, 'hermes', lane.id), bin: hermesBinFor(lane.hermesBin ?? cfg.paths?.hermesBin, lane.hermesBin ? 'the hermesBin named for this agent' : "the hub's paths.hermesBin") } : null;
   if (hermes) hermes.home = expand(hermes.homeAsGiven);
   // Order (opus's read, 6a): the first-session artifact is written first
   // (inert without a config entry), the checkpoint section second
@@ -458,14 +458,18 @@ function codexHomeSteps(home, cfg, noActivate) {
 // (~/.local/hermes/venv/bin/hermes, docs/SETUP.md), Hermes's own installer's launcher (~/.local/bin/hermes: the app's
 // server doesn't have the shell's PATH), then PATH. None: refused at the plan, saying how to install it,
 // before anything is made (it used to fail at the read-back with a raw ENOENT and leave an inert home).
-const hermesBinFor = (configured) => {
+// A runnable file, not merely a path that exists: a non-executable one would fail at the read-back with a permission
+// error, after the home is made (Sonnet's #111 find).
+const runnable = (p) => { try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; } };
+const hermesBinFor = (configured, namedAs) => {
   if (configured) {
     const p = expand(configured);
-    if (!existsSync(p)) die(`${configured} (the hermesBin named for this agent) doesn't exist: check the path, or leave it out and Add agent looks for Hermes itself.`);
+    if (!existsSync(p)) die(`${configured} (${namedAs}) doesn't exist: check the path, or leave it out and Add agent looks for Hermes itself.`);
+    if (!runnable(p)) die(`${configured} (${namedAs}) isn't executable: point it at the hermes command itself.`);
     return p;
   }
-  for (const p of [join(dirname(process.execPath), 'hermes'), join(HOME, '.local', 'hermes', 'venv', 'bin', 'hermes'), join(HOME, '.local', 'bin', 'hermes')]) if (existsSync(p)) return p;
-  const onPath = (process.env.PATH ?? '').split(':').filter(Boolean).map((d) => join(d, 'hermes')).find((p) => existsSync(p));
+  for (const p of [join(dirname(process.execPath), 'hermes'), join(HOME, '.local', 'hermes', 'venv', 'bin', 'hermes'), join(HOME, '.local', 'bin', 'hermes')]) if (runnable(p)) return p;
+  const onPath = (process.env.PATH ?? '').split(':').filter(Boolean).map((d) => join(d, 'hermes')).find(runnable);
   if (onPath) return onPath;
   die("Hermes isn't installed, so there's nothing to run this agent on (looked beside node, in ~/.local/hermes, in ~/.local/bin, and on PATH). Install it as docs/SETUP.md says under \"Installing Hermes\", or name it in the hub's paths.hermesBin.");
 };

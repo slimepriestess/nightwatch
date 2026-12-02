@@ -118,6 +118,15 @@ try {
     let err = ''; try { run(withHub('/nowhere/hub-hermes')); } catch (e) { err = String(e.stderr ?? ''); }
     assert.match(err, /\/nowhere\/hub-hermes \(the hub's paths\.hermesBin\) doesn't exist/);
   });
+  await check('a named ~/ hermesBin is the person\'s home, and a hermes on PATH is the last place looked (Sonnet\'s #111 I2, I8)', () => {
+    const h6 = join(scratch, 'home-named'); const named = join(h6, 'tools', 'hermes');
+    mkdirSync(dirname(named), { recursive: true }); copyFileSync(fake, named); chmodSync(named, 0o755);
+    const steps = JSON.parse(planIn(h6, { ...lark.lane, id: 'named', hermesBin: '~/tools/hermes' })).steps;
+    assert.ok(steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${named} for each ruling`));
+    const pathDir = join(scratch, 'pathbin'); mkdirSync(pathDir, { recursive: true }); copyFileSync(fake, join(pathDir, 'hermes')); chmodSync(join(pathDir, 'hermes'), 0o755);
+    const out = execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), 'plan', spec({ ...lark, lane: { ...unbinned, id: 'onpath' } })], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...env(cfgPath), HOME: join(scratch, 'home-bare'), PATH: `${pathDir}:/usr/bin:/bin` } });
+    assert.ok(JSON.parse(out).steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${join(pathDir, 'hermes')} for each ruling`));
+  });
   await check('a hermesBin that names nothing is refused at the plan, naming it (not quietly looked for elsewhere)', () => {
     const err = diesIn(join(scratch, 'home-bare'), { ...lark.lane, id: 'badbin', hermesBin: '/nowhere/hermes' });
     assert.match(err ?? '', /\/nowhere\/hermes/);
