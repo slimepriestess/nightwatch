@@ -75,6 +75,7 @@ import { createRequire } from 'node:module';
 import { contextOfEntries, envWithConfig, loadConfig, loadConfigFrom, providerOf, windowForLane } from './config.mjs';
 import { codexHeadWitness, codexUsageOf, findRollout } from './codexlane.mjs';
 import { hermesHeadWitness } from './providers/hermes.mjs';
+import { expandHome } from './hermeslane.mjs';
 
 const CFG = loadConfig();
 const W = CFG.watch;
@@ -682,7 +683,7 @@ function hermesWitnessCheck(now) {
     for (const [name, l] of hermesLanes) {
       let db = null;
       try {
-        db = new DatabaseSync(join(l.hermesHome, 'state.db'), { readOnly: true });
+        db = new DatabaseSync(join(expandHome(l.hermesHome), 'state.db'), { readOnly: true }); // a ~/ is the person's home (#108)
         const s = db.prepare('select system_prompt_hash from sessions where id = ?').get(row.tail);
         if (!s) continue;
         const first = db.prepare('select min(timestamp) t from messages where session_id = ? and active = 1 and timestamp > ?').get(row.tail, foldAt / 1000)?.t;

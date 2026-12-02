@@ -97,6 +97,7 @@ if [ "$WEFT_PROVIDER" = hermes ]; then
   HERMES_HOME_DIR="$("$NODE" "$WAKECYCLE_DIR/config.mjs" get "lanes.$LANE.hermesHome" 2>/dev/null)" || HERMES_HOME_DIR=""
   HERMES_BIN="$("$NODE" "$WAKECYCLE_DIR/config.mjs" get "lanes.$LANE.hermesBin" 2>/dev/null)" || HERMES_BIN=""
   case "$HERMES_HOME_DIR" in "~/"*) HERMES_HOME_DIR="$HOME/${HERMES_HOME_DIR#\~/}" ;; esac
+  case "$HERMES_BIN" in "~/"*) HERMES_BIN="$HOME/${HERMES_BIN#\~/}" ;; esac   # the bin too (Sonnet's #108 find)
   if [ -z "$HERMES_HOME_DIR" ] || [ -z "$HERMES_BIN" ]; then
     echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: a hermes lane with no lanes.$LANE.hermesHome or hermesBin — refusing to launch" >> "$WEFT_LOG"
     echo "WAKE FAILED: hermes lane $LANE has no hermesHome or hermesBin"

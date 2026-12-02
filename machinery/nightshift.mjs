@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
-import { BELL_SPOOL, dropBellNote, staleClaims, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
+import { BELL_SPOOL, dropBellNote, expandHome, staleClaims, hermesBellPlan, closeHermesSession, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -265,7 +265,7 @@ function liveSessions() {
   }
   return out;
 }
-const hermesHomeOf = (lane) => CFG.lanes?.[lane]?.hermesHome ?? null;
+const hermesHomeOf = (lane) => expandHome(CFG.lanes?.[lane]?.hermesHome) ?? null; // a ~/ is the person's home (#108)
 // Closing a hermes session ends its window as well as its gateway (Sonnet's #105 read): the gateway alone leaves the
 // window's wake.sh waiting on its hermes, and the #98 guard then refuses the next wake as ALREADY AWAKE. Each is
 // identified before its SIGTERM (hermesClose); what isn't stopped is said in the log.

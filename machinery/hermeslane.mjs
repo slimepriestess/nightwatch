@@ -12,6 +12,7 @@
 // 1796192060.48 s, `ps -o lstart=` 1796192060 s). We check the same pair Hermes does, with ps on macOS.
 import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -71,6 +72,11 @@ export function startMatches(recorded, start) {
 /** The lane's live gateway: {pid, startTime} or null. Null whenever any link of the chain can't be shown: no record,
  *  a dead pid, a pid that isn't a Hermes gateway now, a start that doesn't match (a recycled pid), or a gateway that
  *  serves another home. */
+/** A lane's hermesHome or hermesBin as written in the config, with a leading `~/` as the person's home (the codex rule,
+ *  codexlane.mjs expandHome). A hand-written lane may say "~/…" (SETUP's own example), and Add agent stores a typed
+ *  path as given; every reader expands, or it reads no store and the night is lost (Sonnet's #108 find). */
+export const expandHome = (p) => (typeof p === 'string' ? p.replace(/^~(?=\/)/, homedir()) : p);
+
 export function hermesGateway(hermesHome, { alive = isAlive, commandOf = psCommand, started = startOf } = {}) {
   if (!hermesHome) return null;
   const home = realOr(hermesHome);

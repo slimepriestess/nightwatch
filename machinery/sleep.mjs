@@ -24,7 +24,7 @@ import { archiveTranscript, archiveRollout, catchUpArchive } from './archive.mjs
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findRollout } from './codexlane.mjs';
-import { hermesGateway, hermesWindow, endWindow } from './hermeslane.mjs';
+import { expandHome, hermesGateway, hermesWindow, endWindow } from './hermeslane.mjs';
 // Code finds code beside ITSELF (the machinery dir), never in the hub's
 // state dir — the pointer-model split (rehearsal finding 5, 10/7).
 const MACHINERY_DIR = dirname(fileURLToPath(import.meta.url));
@@ -67,8 +67,11 @@ const CODEX = PROVIDER === 'codex';
 // A Hermes lane (anima_dev/nightwatch_hermes_lane_plan.md, leg 1): its history is rows in <hermesHome>/state.db, folded
 // in place by hermesfold.mjs (the same session id carries on), with hermesBin the Hermes the lane runs.
 const HERMES = PROVIDER === 'hermes';
+// the lane's paths as the person's (a ~/ is their home; Sonnet's #108 find)
+const H_HOME = HERMES ? expandHome(laneCfg.hermesHome) : undefined;
+const H_BIN = HERMES ? expandHome(laneCfg.hermesBin) : undefined;
 const NOT_CLAUDE_CODE = CODEX || HERMES;
-if (HERMES && (!laneCfg.hermesHome || !laneCfg.hermesBin)) {
+if (HERMES && (!H_HOME || !H_BIN)) {
   console.error(`sleep.mjs: lane ${lane} is a hermes lane without hermesHome and hermesBin in the config — refusing (its state.db and its hermes live there).`);
   process.exit(2);
 }
@@ -279,7 +282,7 @@ if (deadWake.skipped.length) {
 // receipt (wake.sh's firstWake mode) and no fold row — a fold that didn't
 // happen never gets a row (the house doesn't fake receipts).
 const SRC = CODEX ? findRollout(laneCfg.codexHome, sessionId)
-  : HERMES ? join(laneCfg.hermesHome, 'state.db') : join(CFG.paths.transcripts, `${sessionId}.jsonl`);
+  : HERMES ? join(H_HOME, 'state.db') : join(CFG.paths.transcripts, `${sessionId}.jsonl`);
 if (!SRC || !existsSync(SRC)) {
   const registered = existsSync(join(WEFT, 'wakecycle', `lane.${sessionId}`));
   if (registered) {
@@ -321,7 +324,7 @@ const waitingPid = () => {
 };
 const claimWait = () => { try { writeFileSync(WAIT_FILE, `${process.pid}\n`, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
 if (HERMES && DETACHED) process.on('exit', () => { try { if (readFileSync(WAIT_FILE, 'utf8').trim() === String(process.pid)) unlinkSync(WAIT_FILE); } catch {} });
-if (HERMES && !DETACHED && hermesGateway(laneCfg.hermesHome)) {
+if (HERMES && !DETACHED && hermesGateway(H_HOME)) {
   const alreadyWaiting = (pid) => {
     console.log(`sleep.mjs: a fold is already waiting for this session (pid ${pid ?? '?'}); it runs when this turn ends. Nothing more was started.`);
     process.exit(0);
@@ -353,7 +356,7 @@ if (HERMES && DETACHED) {
   for (let tries = 1; ; tries++) {
     let out = '';
     try {
-      out = execFileSync(laneCfg.hermesBin, ['gateway', 'stop'], { env: { ...process.env, HERMES_HOME: laneCfg.hermesHome }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
+      out = execFileSync(H_BIN, ['gateway', 'stop'], { env: { ...process.env, HERMES_HOME: H_HOME }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
       say(`the turn has ended: gateway stop went through on try ${tries} (${out.trim().split('\n')[0] || 'no output'})`);
       break;
     } catch (e) {
@@ -387,8 +390,8 @@ try {
     execFileSync(process.execPath, CODEX
       ? [join(MACHINERY_DIR, 'trim.mjs'), SRC, '--provider', 'codex', '--target-tokens', String(target)]
       : HERMES
-        ? ['--disable-warning=ExperimentalWarning', join(MACHINERY_DIR, 'hermesfold.mjs'), '--home', laneCfg.hermesHome,
-          '--bin', laneCfg.hermesBin, '--session', sessionId, '--target', String(target), '--checkpoint', CHECKPOINT,
+        ? ['--disable-warning=ExperimentalWarning', join(MACHINERY_DIR, 'hermesfold.mjs'), '--home', H_HOME,
+          '--bin', H_BIN, '--session', sessionId, '--target', String(target), '--checkpoint', CHECKPOINT,
           '--archive', join(CFG.paths.transcriptArchive, 'hermes', lane), ...(DETACHED ? ['--quiet-ms', '0'] : [])]
         : [join(MACHINERY_DIR, 'trim.mjs'), sessionId, '--target-tokens', String(target)], { encoding: 'utf8' }),
   );
