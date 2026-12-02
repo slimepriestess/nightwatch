@@ -133,7 +133,7 @@ try {
   });
   await check('refused up front: no telemetry answer, a bad model id, adopting, or a hermes persona at init', () => {
     const { telemetry, ...noTel } = lark.lane;
-    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /lane\.telemetry must be true or false: Hermes asks whether to share anonymous usage metrics/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /lane\.telemetry must be true or false: Hermes asks whether to share usage metrics with Nous Research/);
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a3', model: 'not a model id' } }), cfgPath) ?? '', /lane\.model must be an OpenRouter model id/);
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a4', firstSession: { kind: 'adopt', sessionId: 'x' } } }), cfgPath) ?? '', /starts from its own first session/);
     assert.match(dies('plan', spec({ op: 'init', hub: join(scratch, 'hub2'), lane: { ...lark.lane, id: 'main' }, persona: { about: 'x', person: 'y' } })) ?? '', /added to a hub that exists/);
@@ -155,6 +155,19 @@ try {
     nw('apply', spec({ op: 'lane-add', lane: { ...auto, id: 'auto' } }), cfgPath);
     assert.equal(cfg().lanes.auto.targetTokens, 81920);
   });
+  await check('the rulings read back are these, literally, and wake.sh reads back the same pairs (Selvage\'s #107 read)', () => {
+    const want = [['auth.adopt_external_logins', 'false'], ['nous.guest', 'false'], ['compression.enabled', 'false'], ['curator.enabled', 'false'],
+      ['auxiliary.background_review.enabled', 'false'], ['model.provider', 'openrouter'], ['memory.memory_enabled', 'false'], ['memory.user_profile_enabled', 'false']];
+    assert.deepEqual(HERMES_RULINGS, want);
+    const line = readFileSync(join(HERE, 'wake.sh'), 'utf8').match(/for RULING in ([^;]+);/s)?.[1] ?? '';
+    const wakeSh = line.replace(/\\\n/g, ' ').trim().split(/\s+/).map((r) => r.split('='));
+    assert.deepEqual(wakeSh.map((r) => r.join('=')).sort(), want.map((r) => r.join('=')).sort(), 'wake.sh\'s for RULING line: ' + line);
+  });
+  await check('a home that already exists wider than 0700 is tightened (it will hold the person\'s key)', () => {
+    const wide = join(scratch, 'wide'); mkdirSync(wide, { recursive: true, mode: 0o755 });
+    nw('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'wide', hermesHome: wide } }), cfgPath);
+    assert.equal(statSync(wide).mode & 0o777, 0o700);
+  });
   await check('the config template carries every ruling wake.sh checks, and telemetry as answered', () => {
     const y = hermesConfigYaml({ model: 'a/b', telemetry: true });
     assert.match(y, /adopt_external_logins: false/); assert.match(y, /guest: false/); assert.match(y, /compression:\n {2}enabled: false/);
@@ -162,6 +175,8 @@ try {
     assert.match(y, /shared_metrics:\n {4}enabled: true\n {4}send: true/);
     assert.match(y, /allow_gateway_injection: true/);
     assert.throws(() => hermesConfigYaml({ model: 'a/b' }), /telemetry/);
+    assert.throws(() => hermesConfigYaml({ model: 'a/b', telemetry: true, contextFileMaxChars: '1\nbad: true' }), /contextFileMaxChars/);
+    assert.match(y, /memory:\n {2}memory_enabled: false\n {2}user_profile_enabled: false/);
   });
   await check('the seed is one machine line that pretends nothing; the import\'s id is read from Hermes\'s own line', () => {
     // one user row, the machine's: an assistant row would show on the resumed screen as the agent's own line
