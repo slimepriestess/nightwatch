@@ -149,7 +149,7 @@ about almost everything:
   Hermes rebuilds a session's system prompt before persisting a turn,
   so the witness reads the system prompt Hermes stored for that turn
   after rebuilding it — not SOUL.md on disk — and the checkpoint must
-  be in it. The same recorded-versus-received gap as Codex, closed at
+  be in it. The same question as Codex, asked at
   a different joint.
 - **Bells arrive through a plugin inside the gateway** — there is no
   background shell to arm a watcher in, and none is needed.
