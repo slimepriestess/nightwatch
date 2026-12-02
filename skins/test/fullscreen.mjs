@@ -29,7 +29,7 @@ const ev = async (expr) => {
 };
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1512, height: 945, deviceScaleFactor: 1, mobile: false });
-await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errs=[];addEventListener('error',e=>__errs.push(e.message+' @'+e.lineno));` });
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__errs=[];addEventListener('error',e=>__errs.push(e.message+' @'+e.lineno));if(location.search.includes('shell=tauri'))window.NW_SHELL='tauri';` });
 const go = async (url) => { await send('Page.navigate', { url }); await sleep(1200); };
 let pass = 0, fail = 0;
 const check = async (name, expr, want) => {
@@ -50,10 +50,25 @@ try {
   await ev(pick('layout', 'full')); await sleep(300);
   await check('Fullscreen is Vertical with the full flag', `[${app}.dataset.layout, ${app}.dataset.full]`, ['column', 'true']);
   await check('the app fills the canvas, 12px in', `(()=>{const r=${app}.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom)]})()`, [12, 12, 12, 12]);
-  await check('the head does not start a drag', `(()=>{const h=document.querySelector('.nw-app > .nw-head');const r=h.getBoundingClientRect();h.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:1,clientX:r.left+200,clientY:r.top+10}));const d='dragging' in h.dataset;h.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1}));return d})()`, false);
   await check('the personas share the room by agent count (Weft, three agents, about three times Lark, one)', `(()=>{const [w,l]=[...document.querySelectorAll('.nw-persona')].map(p=>p.getBoundingClientRect().width);return w>2.5*l})()`, true);
   await check("a persona's agents sit side by side when there's room", `(()=>{const t=[...document.querySelector('.nw-persona').querySelectorAll(':scope > .nw-lane:not(.nw-add)')].map(l=>Math.round(l.getBoundingClientRect().top));return t.length>1&&t[0]===t[1]})()`, true);
   await check('the personas reach the right edge of the app', `(()=>{const a=${app}.getBoundingClientRect(),l=document.querySelector('.nw-app > .nw-lanes').getBoundingClientRect();return Math.abs(a.right-l.right)<=12})()`, true);
+
+  // Dragging is the app's (the runtime wires it only in the Tauri shell): stand in for it, and prove the harness can
+  // see a drag (Horizontal) before reading that Fullscreen starts none.
+  // Real mouse input (a synthetic pointerdown has no pointer to capture, so the runtime's setPointerCapture throws):
+  // press in the middle of the head, away from its buttons, read the mark while held, release.
+  const drags = async () => {
+    const [x, y] = await ev(`(()=>{const r=document.querySelector('.nw-app > .nw-head').getBoundingClientRect();return [Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]})()`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+    await sleep(100);
+    const d = await ev(`'dragging' in document.querySelector('.nw-app > .nw-head').dataset`);
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(100);
+    return d;
+  };
+  const checkVal = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); ok ? pass++ : fail++; console.log(`${ok ? '  ✓' : '  ✗'} ${name}${ok ? '' : `\n    got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`); };
 
   await ev(pick('skin', 'wacky')); await sleep(800);
   await check('Moonlamp (arranges itself) shows Horizontal, without the flag', `[${app}.dataset.layout, ${app}.dataset.full ?? null]`, ['row', null]);
@@ -72,6 +87,13 @@ try {
     await check('served: the choice is stored as Fullscreen', `JSON.parse(localStorage.getItem('nightwatch.view.v1')).view.layout`, 'full');
     await go(process.argv[2]);
     await check('served: after a reload, Fullscreen comes back with its flag', `[${app}.dataset.layout, ${app}.dataset.full]`, ['column', 'true']);
+    // The runtime sets the shell only on a served page: stand in for the app there.
+    const u = new URL(process.argv[2]); u.searchParams.set('shell', 'tauri');
+    await go(u.href);
+    await ev(pick('layout', 'row')); await sleep(300);
+    checkVal("served, as the app: control, Horizontal's head starts a drag", await drags(), true);
+    await ev(pick('layout', 'full')); await sleep(300);
+    checkVal("served, as the app: Fullscreen's head starts none (it fills the screen)", await drags(), false);
     await ev(pick('layout', 'row')); await sleep(300);
   }
 } finally {
