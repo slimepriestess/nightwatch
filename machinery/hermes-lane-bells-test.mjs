@@ -36,18 +36,20 @@ function envOf(root, cfgFile) {
   return e;
 }
 /** A scratch hub with one hermes lane, lark. `quietMs`: the session row's age of last activity (null: no row). */
-async function hub({ hermesHome = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true } = {}) {
+async function hub({ hermesHome = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null } = {}) {
   const root = scratch('hub');
   for (const d of ['wakecycle', 'ladder', 'projects', 'hermes-home', 'spool']) mkdirSync(join(root, d), { recursive: true });
   const home = join(root, 'hermes-home');
   const cfg = {
     weftRoot: root, defaultLane: 'lark', timezone: 'UTC',
-    schedule: { sleep: hm(-60), wake: hm(240), quietMs: 60_000, orphanQuietMs: 60_000, orphanGraceMs: 0 },
+    schedule: { sleep: hm(-60), wake: hm(240), quietMs: 60_000, orphanQuietMs: 60_000, orphanGraceMs: graceMs },
     lanes: { lark: { targetTokens: 128000, provider: 'hermes', ...(hermesHome ? { hermesHome: home, hermesBin: '/nowhere/hermes' } : {}) } },
     notify: { macos: false },
     paths: { workdir: root, transcripts: join(root, 'projects'), spool: join(root, 'spool') },
   };
   const cfgFile = join(root, 'nightwatch.config.json'); writeFileSync(cfgFile, JSON.stringify(cfg));
+  // a Claude Code transcript that carries the hermes session's id (#85's collision, as in the codex test)
+  if (claudeTranscript) writeFileSync(join(root, 'projects', `${SID}.jsonl`), claudeTranscript.map((e) => JSON.stringify(e)).join('\n') + '\n');
   const get = (k) => spawnSync(process.execPath, [join(MACHINERY, 'config.mjs'), 'get', k], { env: envOf(root, cfgFile), encoding: 'utf8' }).stdout.trim();
   writeFileSync(get('paths.armedFile'), armed ? 'lark\n' : '');
   if (state) writeFileSync(get('paths.stateFile'), JSON.stringify({ lark: state }));
@@ -134,6 +136,29 @@ try {
       assert.equal(/WOULD orphan-fold lark/.test(r.stdout), want, decisions(r));
     });
   }
+  // #85's lesson, as for codex: each Claude reader must leave a hermes session alone, even when a Claude transcript of the
+  // same id exists.
+  const TOO_LONG = [{ type: 'assistant', isApiErrorMessage: true, message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: 'Prompt is too long' }] } }];
+  const FULL = [{ type: 'assistant', message: { model: 'claude-opus-5-5', usage: { input_tokens: 995_000 }, content: [{ type: 'text', text: 'ok' }] } }];
+  const API_ERR = [{ type: 'assistant', isApiErrorMessage: true, message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: 'Overloaded' }] } }];
+  await check('collision: a Claude transcript of the same id saying "Prompt is too long" doesn\'t stop the hermes bell', async () => {
+    const h = await hub({ claudeTranscript: TOO_LONG });
+    const r = nightshift(h, '--ring', 'lark');
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.equal(spoolNotes(h).length, 1, 'dropped');
+  });
+  await check('collision: a nearly full Claude transcript of the same id doesn\'t turn the hermes bell into "Sleep now, full"', async () => {
+    const h = await hub({ claudeTranscript: FULL });
+    const r = nightshift(h, '--ring', 'lark');
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.equal(spoolNotes(h).length, 1, 'dropped');
+    assert.doesNotMatch(readFileSync(h.log, 'utf8'), /SLEEP NOW, FULL/);
+  });
+  await check('collision: a Claude transcript of the same id ending in an API error doesn\'t cut the hermes orphan floor\'s grace', async () => {
+    const h = await hub({ claudeTranscript: API_ERR, graceMs: 60 * 60_000, quietMs: 30 * 60_000, state: { belledAt: Date.now() - 5 * 60_000, belledSession: SID }, nextWakeAgeMs: 2 * 3600_000 });
+    const r = nightshift(h, '--preflight');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /WOULD orphan-fold lark/, 'belled 5 minutes ago with an hour of grace: too soon');
+  });
+
   await check('QUIET UNKNOWN for a hermes session is said in its own words, never as a codex rollout', async () => {
     const h = await hub({ quietMs: null, state: { belledAt: Date.now() - 30 * 60_000, belledSession: SID }, nextWakeAgeMs: 2 * 3600_000 });
     const r = nightshift(h, '--preflight');
