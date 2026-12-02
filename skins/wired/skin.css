@@ -62,7 +62,7 @@
   --nw-ink-2: #7f8b92;
   --nw-hover: rgb(255 255 255 / .05);
   --nw-awake: var(--vf); --nw-belled: var(--am); --nw-folding: #9fd8e6; --nw-sleeping: #3d4a55;
-  --nw-orphaned: #ff7a66; --nw-failed: var(--rd); --nw-ok: #7f9fb0; --nw-manual: #b9c3e6; --nw-warn: var(--am);
+  --nw-orphaned: #e78d5e; /* orange filter, sampled (supplier photo core) */ --nw-failed: var(--rd); --nw-ok: #7f9fb0; --nw-manual: #b9c3e6; --nw-warn: var(--am);
   --nw-tip-bg: #0b0d10; --nw-tip-ink: #d3dcdf;
 }
 
@@ -938,7 +938,7 @@ body { color: var(--nw-ink); }
 .nw-app [data-part="fix"]:first-child { background: var(--wd-glass) !important; color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #e8583a, 0 0 12px var(--rd); box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd), inset 0 0 8px -4px var(--rd); }
 .nw-app .nw-alert[data-level="warn"] [data-part="fix"]:first-child { color: var(--am-core); border-color: var(--am); text-shadow: 0 0 6px #f2bb5c; box-shadow: var(--wd-edge), 0 0 10px -2px var(--am); }
 [data-part="buttons"] button[data-primary="true"] { color: var(--vf); border-color: var(--vf-b); text-shadow: var(--vf-glow); }
-[data-part="buttons"] button[data-danger="true"] { color: #ff9a8a; }
+[data-part="buttons"] button[data-danger="true"] { color: #e8583a; }
 .nw-confirm [data-part="buttons"] button[data-danger="true"] { color: var(--rd-core); border-color: var(--rd); text-shadow: 0 0 6px #e8583a; box-shadow: var(--wd-edge), 0 0 10px -2px var(--rd); }
 .nw-lane [data-part="settings"], .nw-add [data-part="add-form"] { background: var(--wd-night-2) !important; }
 .nw-lane [data-part="settings"] :is(select, input:not([type="checkbox"])), .nw-add :is(select, input:not([type="checkbox"])),
