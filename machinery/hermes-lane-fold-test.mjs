@@ -44,7 +44,8 @@ function hub({ hermesHome = true } = {}) {
   writeFileSync(bin, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HERMES_HOME/fakebin.log"\n'
     + 'if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi\n'
     + 'if [ "$1 $2" = "gateway stop" ]; then\n'
-    + '  if [ -f "$HERMES_HOME/.turnlive" ]; then echo "✗ Refusing to stop the gateway: 1 live session(s) would be interrupted."; exit 1; fi\n'
+    + '  if [ -f "$HERMES_HOME/.turnlive" ] && [ "$3" != "--yes" ]; then echo "✗ Refusing to stop the gateway: 1 live session(s) would be interrupted."; exit 1; fi\n'
+    + '  [ "$3" = "--yes" ] && [ -f "$HERMES_HOME/.turnlive" ] && echo "interrupted the live turn" >> "$HERMES_HOME/interrupted.log"\n'
     + '  if [ -f "$HERMES_HOME/gateway.pid" ]; then kill "$(sed -n \'s/.*"pid": *\\([0-9]*\\).*/\\1/p\' "$HERMES_HOME/gateway.pid")" 2>/dev/null; rm -f "$HERMES_HOME/gateway.pid"; echo "✓ Stopped gateway"; fi\n'
     + 'fi\nexit 0\n');
   chmodSync(bin, 0o755);
@@ -152,7 +153,7 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
     r.status === 0 && Date.now() - t0 < 15_000 && /when this turn ends/.test(r.stdout + r.stderr), `${r.status} ${Date.now() - t0}ms ${(r.stdout + r.stderr).slice(-300)}`);
   check('self-fold: nothing is folded while the turn is live', foldRows(h).length === 0 && alive(h.gw.pid));
   await pause(4000);
-  check('self-fold: still nothing while the turn is live (the stop keeps refusing; never --yes)', foldRows(h).length === 0 && alive(h.gw.pid) && alive(h.win),
+  check('self-fold: still nothing while the turn is live (the stop keeps refusing; never --yes)', foldRows(h).length === 0 && alive(h.gw.pid) && alive(h.win) && !existsSync(join(h.home, 'interrupted.log')),
     (existsSync(join(h.home, 'fakebin.log')) ? readFileSync(join(h.home, 'fakebin.log'), 'utf8') : '').split('\n').filter((l) => /gateway stop/.test(l)).length);
   // the checkpoint the agent writes after sleep.mjs, in the same turn, is the one folded
   writeFileSync(join(h.root, 'checkpoint.md'), '# checkpoint\nThe CHECKPOINT word is LARCH.\n');

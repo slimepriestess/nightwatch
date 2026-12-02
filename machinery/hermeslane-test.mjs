@@ -200,6 +200,11 @@ try {
     assert.equal(win.wakePid, w.pid);
     assert.match(win.command, new RegExp(`--resume ${SID}`));
     assert.equal(hermesWindow(row, 'local-' + 'ef'.repeat(32)), null, 'a child resuming another session is not this window');
+    // the --resume match's two boundaries (Sonnet's W4, W6), on fakes: a longer id, and a flag glued to a word
+    const fk = (cmd) => ({ alive: () => true, startedMs: () => Date.parse(row.at), childrenOf: () => [9], commandOf: (p) => (p === 9 ? cmd : 'sh /x/wake.sh lark') });
+    assert.equal(hermesWindow(row, SID, fk(`/x/hermes --resume ${SID}-x`)), null, 'a child resuming <id>-x is another session (trailing boundary)');
+    assert.equal(hermesWindow(row, SID, fk(`/x/hermes x--resume ${SID}`)), null, '`x--resume <id>` is not the flag (leading boundary)');
+    assert.ok(hermesWindow(row, SID, fk(`/x/hermes --yolo --resume ${SID} --other`)), 'the flag mid-line, with the id whole, is the window');
     assert.equal(hermesWindow({ ...row, pid: process.pid }, SID), null, 'a row whose pid is not a wake.sh has no window');
     assert.equal(hermesWindow({ ...row, at: '2026-01-01T00:00:00Z' }, SID), null, 'a wake.sh younger than its row is another process (recycled pid)');
   });
@@ -284,6 +289,10 @@ try {
     assert.ok(r.window && r.gateway === gw.pid, JSON.stringify(r));
     assert.match(lines.join('\n'), /ended hermes window pid \d+ \(wake\.sh \d+'s hermes --resume local-ab…; term after/);
     assert.match(lines.join('\n'), new RegExp(`stopped hermes gateway pid ${gw.pid}`));
+    const more = [];
+    closeHermesSession({ pid: process.pid, sessionId: SID, provider: 'hermes', row: null }, { log: (l) => more.push(l) });
+    assert.match(more.join('\n'), /hermes close for local-ab…: no window to end/, 'each thing not stopped is logged (Sonnet\'s N11)');
+    assert.match(more.join('\n'), new RegExp(`hermes close for local-ab…: pid ${process.pid} is not a hermes gateway now`));
   });
   await check('live hermes sessions carry their registry row, so a close can find the window', async () => {
     const home = scratch('rowcarry'); const wc = scratch('rowcarry-wc');
