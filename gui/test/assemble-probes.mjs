@@ -383,12 +383,14 @@ const usageLine = (id, agoMs, ctxTokens, outTokens) => JSON.stringify({
   check('tempo: wake-confirmed (new session) → no narration left',
     s.LANES[0].foldRequest === undefined, JSON.stringify(s.LANES[0].foldRequest));
 
-  // Identity hardening: an already-awake stamped ABOUT THE FOLDED SESSION
-  // while its window idles toward close is a report, not the cycle's end
-  // (the 10/8 fix's sessionless ender stays an ender; see the 10/8 probes).
+  // already-awake ends the cycle whatever session it names: nightshift's
+  // one emit site deletes the pending refreshWake as it fires, so no reopen
+  // is coming (Sonnet's nightwatch#99 post-merge read overturned the
+  // identity filter that briefly lived here — it kept a dropped refresh on
+  // the card for hours in replay).
   s = assemble(cfgCS, io([seq(0), ev(400e3, 'already-awake', { session: OLD })].join('\n'), OLD), '8h');
-  check('tempo: already-awake about the folded session does not end the cycle',
-    s.LANES[0].foldRequest?.phase === 'refreshing', JSON.stringify(s.LANES[0].foldRequest));
+  check('tempo: already-awake (even about the folded session) ends the cycle',
+    s.LANES[0].foldRequest === undefined, JSON.stringify(s.LANES[0].foldRequest));
 
   // Forced folds ride the same rails: forced + open window = folding too.
   s = assemble(cfgCS, io([alive, ev(630e3, 'fold-requested', { session: OLD, deadline: iso(640e3) }),

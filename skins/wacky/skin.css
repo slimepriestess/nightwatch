@@ -579,5 +579,5 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
    bell to fresh window — the dot stays purple through the close and the
    relaunch instead of dropping to sleeping grey mid-cycle. data-stage rides
    the card and the persona dot for every phase of a fold request. ---- */
-.nw-lane[data-stage] { --state: var(--nw-folding); }
-[data-part="persona-agents"] li[data-stage] { --state: var(--nw-folding); }
+.nw-lane[data-stage] { --state: var(--mw-folding); }
+[data-part="persona-agents"] li[data-stage] { --state: var(--mw-folding); }
