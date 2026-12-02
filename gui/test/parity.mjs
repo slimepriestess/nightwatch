@@ -93,7 +93,12 @@ const CASES = {
       set(0, { state: 'belled', rungWritten: true, next: ['fold', '2026-10-05T13:30-07:00', '40m'] }),
       set(1, { state: 'awake', foldRequest: { phase: 'requested', deadline: null, tier: 'soft' }, midday: { softPct: 0.85, urgentPct: 0.95, urgentMin: 10 } }),
       set(2, { state: 'awake', foldRequest: { phase: 'requested', deadline: '2026-10-05T13:20-07:00', tier: 'urgent' } }),
-      ...L.slice(3).map((x) => ({ ...x, state: 'sleeping', foldRequest: { phase: 'refreshing', forced: true } })),
+      // The fold-tempo phases (Ra, 12/1; harness gap found by Sonnet's
+      // nightwatch#100 read): finishing (folded, window open), closed, and
+      // launching, so both twins render every phase the cycle walks.
+      set(3, { state: 'folding', foldRequest: { phase: 'refreshing', tier: 'soft', forced: false } }),
+      set(0, { id: 'tempo-closed', state: 'sleeping', foldRequest: { phase: 'closed', tier: 'soft', forced: false } }),
+      set(1, { id: 'tempo-launch', state: 'sleeping', foldRequest: { phase: 'launching', forced: true } }),
     ] } };
   },
   // The severity tiers (Ra, 10/12): an amber context-high card beside a red
