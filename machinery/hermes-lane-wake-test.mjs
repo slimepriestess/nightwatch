@@ -143,6 +143,17 @@ try {
     assert.equal(res.status, 7, res.stdout + res.stderr);
     assert.match(log(r), /context_file_max_chars/);
   });
+  check('already awake: a registered live hermes wake for the lane (its wake.sh, still waiting) refuses a second wake (exit 5)', () => {
+    const r = mk();
+    const p = spawn('sleep', ['30'], { argv0: `sh /x/machinery/wake.sh main`, stdio: 'ignore' });
+    writeFileSync(join(r, 'wakecycle', 'lane.local-older'), JSON.stringify({ lane: 'main', pid: p.pid, provider: 'hermes' }));
+    try {
+      const res = wake(r);
+      assert.equal(res.status, 5, res.stdout + res.stderr);
+      assert.match(res.stdout, /ALREADY AWAKE: lane main has a live registered session/);
+      assert.equal(read(r, 'hermes.calls'), null);
+    } finally { p.kill(); }
+  });
 } finally {
   for (const r of roots) rmSync(r, { recursive: true, force: true });
 }
