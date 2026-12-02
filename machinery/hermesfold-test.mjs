@@ -23,6 +23,7 @@ function check(name, ok, detail = '') {
 const FAKE = join(root, 'fake-hermes');
 writeFileSync(FAKE, `#!/bin/sh
 printf '%s\\n' "$*" >> "$HERMES_HOME/fakebin.log"
+if [ "$1 $2" = "gateway stop" ] && [ -f "$HERMES_HOME/.slowstop" ]; then (sleep 0.3; rm -f "$HERMES_HOME/gateway.pid" "$HERMES_HOME/gateway.sock") >/dev/null 2>&1 & exit 0; fi
 if [ "$1 $2" = "gateway stop" ] && [ ! -f "$HERMES_HOME/.stuck" ]; then rm -f "$HERMES_HOME/gateway.pid" "$HERMES_HOME/gateway.sock"; fi
 if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi
 exit 0
@@ -58,9 +59,10 @@ function home(name, { version = 33, source = 'cli', lastActivity = now - 3600, c
 const CHECKPOINT = join(root, 'checkpoint.md');
 writeFileSync(CHECKPOINT, '# Checkpoint\nThe CHECKPOINT word is SPRUCE.\n');
 function fold(h, extra = []) {
-  const p = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(HERE, 'hermesfold.mjs'),
+  // `extra` goes FIRST: the fold's parser takes a flag's first occurrence, so a case's override must precede the default.
+  const p = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', join(HERE, 'hermesfold.mjs'), ...extra,
     '--home', h, '--bin', FAKE, '--session', 'S', '--target', '700', '--checkpoint', CHECKPOINT,
-    '--archive', join(h, 'archive'), '--quiet-ms', '600000', '--recheck-ms', '50', ...extra],
+    '--archive', join(h, 'archive'), '--quiet-ms', '600000', '--recheck-ms', '50'],
   { encoding: 'utf8', env: { PATH: process.env.PATH } });
   let report = null; try { report = JSON.parse(p.stdout); } catch {}
   return { code: p.status, stderr: p.stderr, report };
@@ -183,6 +185,38 @@ const strayTmp = (h) => readdirSync(h).filter((f) => f.endsWith('.tmp'));
   const r = fold(h);
   const copy = archived(h).find((f) => f.endsWith('.SOUL.md'));
   check('A3: the replaced SOUL.md is kept in the archive', r.code === 0 && copy && readFileSync(join(h, 'archive', copy), 'utf8') === 'the old soul\n', `${r.code} ${archived(h)}`);
+}
+
+// A4. A target small enough that only the last user turn fits (and here, overshoots): the override reaches the fold.
+{
+  const h = home('a4');
+  const r = fold(h, ['--target', '30']);
+  check('A4: --target from a case reaches the fold (the last turn kept, an overshoot reported)', r.code === 0 && r.report?.targetTokens === 30 && r.report?.overshoot && r.report?.keptEntries === 2, JSON.stringify(r.report));
+}
+
+// C3. The gateway goes down inside the one recheck window: the fold proceeds (Sonnet's #97 F11).
+{
+  const h = home('c3');
+  writeFileSync(join(h, '.slowstop'), '');
+  const r = fold(h, ['--recheck-ms', '2000']);
+  check('C3: a gateway that goes down within the recheck is folded, not refused', r.code === 0 && rows(h).some((x) => x.active === 0), `${r.code} ${r.stderr}`);
+}
+
+// E3. A duplicated context_file_max_chars: YAML takes the LAST, so the check must too.
+{
+  const h = home('e3', { cap: 'context_file_max_chars: 100000\ncontext_file_max_chars: 10\n' });
+  const r = fold(h);
+  check('E3: the last of a duplicated cap is the one checked (10 is too small: refused)', r.code === 2 && /context_file_max_chars 10\b/.test(r.stderr), `${r.code} ${r.stderr}`);
+}
+
+// F2. An interrupted turn: the last assistant row called a tool and no result came. The kept tail would resume with
+// an orphan call, so the fold refuses inside its transaction and changes nothing (Sonnet's #97 F8).
+{
+  const h = home('f2');
+  { const d = new DatabaseSync(join(h, 'state.db')); d.prepare("insert into messages(session_id, role, content, tool_calls, timestamp) values ('S','assistant','',?,?)").run(JSON.stringify([{ id: 'c9' }]), now - 6000); d.close(); }
+  const r = fold(h);
+  check('F2: a kept tail with an orphan tool call is refused, exit 2, naming it', r.code === 2 && /c9/.test(r.stderr), `${r.code} ${r.stderr}`);
+  check('F2: nothing folded and no snapshot left', allActive(h) && archived(h).length === 0, String(archived(h)));
 }
 
 // H. SOUL.md is not a regular file: refused before anything is stopped or written (it was an uncaught EISDIR

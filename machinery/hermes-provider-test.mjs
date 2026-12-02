@@ -28,6 +28,29 @@ check('rowTokens counts reasoning held only in reasoning_details', rowTokens({ r
 const p2b = rowTokens({ role: 'assistant', content: '', reasoning: 'r'.repeat(346), reasoning_content: 'r'.repeat(346), reasoning_details: 'r'.repeat(430) });
 check('P2b\'s row: never under its measured 92-token replay, at most 25% over', p2b >= 92 && p2b <= 115, p2b);
 check('rowTokens counts tool_calls', rowTokens({ role: 'assistant', content: '', tool_calls: words(80) }) >= 80);
+// Literal weights, so the per-row overhead and the rounding are pinned (Sonnet's #97 P1): 4 framing + ceil(chars/4).
+check('rowTokens: an empty row weighs the framing alone (4)', rowTokens({ role: 'user', content: '' }) === 4, rowTokens({ role: 'user', content: '' }));
+check('rowTokens: 5 chars weigh 4 + 2', rowTokens({ role: 'user', content: 'abcde' }) === 6, rowTokens({ role: 'user', content: 'abcde' }));
+
+// The fit boundary and the overshoot test, at equality (Sonnet's #97 P5, P6): a tail that weighs EXACTLY the target
+// fits whole and is no overshoot.
+{
+  const eq = [{ id: 1, role: 'user', content: 'x'.repeat(16), active: 1 }, { id: 2, role: 'assistant', content: 'y'.repeat(16), active: 1 }];
+  const w = eq.map(rowTokens).reduce((a, b) => a + b, 0); // 8 + 8
+  const c = chooseCut(eq, w);
+  check('chooseCut: a session weighing exactly the target is kept whole', c.archived === 0 && c.kept === 2, JSON.stringify(c));
+  check('chooseCut: exactly the target is not an overshoot', !c.overshoot, JSON.stringify(c));
+  const c1 = chooseCut(eq, w - 1);
+  check('chooseCut: one token under, the user row no longer fits and the overshoot names it', c1.overshoot?.estTokens === w, JSON.stringify(c1));
+}
+
+// tailProblems: the Responses-API form of a call id, and tool_calls that won't parse (Sonnet's #97 P10, P14).
+check('tailProblems: a call carrying call_id (not id) is matched by its result',
+  tailProblems([{ id: 1, role: 'user' }, { id: 2, role: 'assistant', tool_calls: JSON.stringify([{ call_id: 'r1' }]) }, { id: 3, role: 'tool', tool_call_id: 'r1' }]).length === 0);
+{
+  const bad = tailProblems([{ id: 1, role: 'user' }, { id: 2, role: 'assistant', tool_calls: '{not json' }]);
+  check('tailProblems: unparseable tool_calls is a problem, never silently no calls', bad.some((x) => /unparseable/.test(x)), JSON.stringify(bad));
+}
 check('rowTokens of an empty row is small and finite', Number.isFinite(rowTokens({ role: 'user' })) && rowTokens({ role: 'user' }) < 20);
 
 // chooseCut: keep the newest rows within the target; start the tail at a user row.
