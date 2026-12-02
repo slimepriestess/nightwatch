@@ -5,10 +5,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, endWindow, closeHermesSession, staleClaims, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { expandHome, hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, endWindow, closeHermesSession, staleClaims, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -39,6 +39,14 @@ const stateDb = (home, rows) => {
 };
 
 try {
+  await check('expandHome: a leading ~/ is the home; ~name/, a bare ~, other paths and a missing value stay as written (Sonnet\'s #109 E7)', () => {
+    const home = homedir();
+    assert.equal(expandHome('~/hubs/x'), `${home}/hubs/x`);
+    assert.equal(expandHome('~alice/x'), '~alice/x');
+    assert.equal(expandHome('~'), '~');
+    assert.equal(expandHome('/abs/~/x'), '/abs/~/x');
+    assert.equal(expandHome(undefined), undefined);
+  });
   await check('a Hermes gateway is known by its command line, both launch forms, and nothing else', () => {
     assert.equal(isHermesGateway('/opt/homebrew/…/Python -m hermes_cli.main --profile default gateway run --quiet --idle-exit'), true);
     assert.equal(isHermesGateway('/x/python /x/src/hermes_cli/main.py gateway run --quiet --idle-exit'), true);

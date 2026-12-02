@@ -70,8 +70,8 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { retu
 const startRec = (pid) => { const s = startOf(pid); return 'ticks' in s ? s.ticks : Math.floor(s.epochMs / 10) + 41; };
 /** The agent's own fold: a live gateway (stand-in, recorded in Hermes's shape), a turn that is live while
  *  .turnlive exists, the session active just now, and (with `window`) a stand-in wake.sh holding the window. */
-async function liveHub({ window = true } = {}) {
-  const h = hub();
+async function liveHub({ window = true, tilde = false } = {}) {
+  const h = hub({ tilde });
   const gw = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120000)', '--', '-m', 'hermes_cli.main', 'gateway', 'run', '--quiet', '--idle-exit'], { stdio: 'ignore' });
   procs.push(gw); await pause(200);
   writeFileSync(join(h.home, 'gateway.pid'), JSON.stringify({ pid: gw.pid, kind: 'hermes-gateway', argv: ['x', 'gateway', 'run'], start_time: startRec(gw.pid), hermes_home: h.home }));
@@ -195,6 +195,19 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
   check('self-fold: one fold for the two runs, and the pid file is gone once the waiter ends', foldRows(h).length === 1 && !existsSync(pidFile), { rows: foldRows(h).length, pidFile: existsSync(pidFile) });
   const log = existsSync(join(h.root, 'wakecycle', 'hermes-fold.solo.log')) ? readFileSync(join(h.root, 'wakecycle', 'hermes-fold.solo.log'), 'utf8') : '(no log)';
   check('self-fold: the background fold logs to wakecycle/hermes-fold.<lane>.log, naming the window it ended', /ended hermes window pid \d+/.test(log), log.slice(-400));
+}
+{
+  // The same self-fold for a lane written ~/: the live-gateway check reads the expanded home (else it sees no gateway
+  // and folds in the foreground, under the agent's own turn), and the stop runs the expanded bin (Sonnet's #109 E9, E8).
+  const h = await liveHub({ window: false, tilde: true });
+  const r = sleep(h, '--wait-turn-ms', '30000');
+  check('self-fold, ~/ lane: with the gateway live, sleep.mjs waits for the turn instead of folding now',
+    r.status === 0 && /when this turn ends/.test(r.stdout + r.stderr) && foldRows(h).length === 0 && alive(h.gw.pid), `${r.status} ${(r.stdout + r.stderr).slice(-300)}`);
+  rmSync(join(h.home, '.turnlive'));
+  const folded = await until(() => foldRows(h).length === 1);
+  check('self-fold, ~/ lane: once the turn ends, the stop (the ~/ bin) ends the gateway and the fold lands in place',
+    folded && foldRows(h)[0]?.method === 'in-place' && !alive(h.gw.pid), { rows: foldRows(h), gw: alive(h.gw.pid) });
+  await pause(500);
 }
 {
   const h = await liveHub({ window: false });
