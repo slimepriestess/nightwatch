@@ -34,7 +34,7 @@ import { DEFAULT_WAKE_PROMPT, wakePromptProblem } from './versioncheck.mjs';
 import { configEnv, machineZone } from './config.mjs';
 import { applyRetention, stepFor, survey } from './retention.mjs';
 import { appServerRpc, codexBinFor, laneHooksJson, trustLaneHook } from './codexlane.mjs';
-import { HERMES_RULINGS, hermesConfigYaml, modelIdProblem, parseImportedId, seedTranscript } from './hermescreate.mjs';
+import { HERMES_RULINGS, foldTargetFor, hermesConfigYaml, modelIdProblem, modelWindow, parseImportedId, seedTranscript } from './hermescreate.mjs';
 
 const WC = dirname(fileURLToPath(import.meta.url));
 const HOME = homedir();
@@ -111,7 +111,6 @@ function loadSpec(path) {
     if (spec.op !== 'lane-add') die('A hermes agent is added to a hub that exists (Add agent), not created with it.');
     if (fs.kind === 'adopt') die('Adopting a running session is for Claude Code agents; a hermes agent starts from its own first session.');
     if (modelIdProblem(lane.model)) die(`lane.model must be ${modelIdProblem(lane.model)}.`);
-    if (lane.targetTokens === undefined) die('A hermes agent needs targetTokens: half its model\'s window at most (Add agent fills it from OpenRouter\'s model list).');
     if (typeof lane.telemetry !== 'boolean') die('lane.telemetry must be true or false: Hermes asks whether to share anonymous usage metrics, and the answer is the person\'s.');
     for (const k of ['hermesHome', 'hermesBin']) if (lane[k] !== undefined && (typeof lane[k] !== 'string' || !lane[k].trim())) die(`lane.${k} must be a path.`);
   }
@@ -386,7 +385,7 @@ function laneAddSteps(spec) {
   // and the config entry — the thing that makes the lane EXIST — last.
   // A failure anywhere leaves no claimed lane behind.
   const claimStep = {
-    verb: 'Add', what: `agent "${lane.id}" to ${ctx.name ?? 'the persona'}`, detail: `${lane.model}, ${spec.lane.schedule ? 'their own schedule' : 'the global schedule'}, ${Math.round(target / 1000)}k${lane.armed === false ? ', not armed' : ''}, ${lane.wakePrompt === null ? 'no wake prompt' : lane.wakePrompt ? 'their own wake prompt' : 'the default wake prompt'}`,
+    verb: 'Add', what: `agent "${lane.id}" to ${ctx.name ?? 'the persona'}`, detail: `${lane.model}, ${spec.lane.schedule ? 'their own schedule' : 'the global schedule'}, ${Math.round(target / 1000)}k${lane.provider === 'hermes' && 'windowTokens' in lane ? (lane.windowTokens ? ` (half of the model's ${lane.windowTokens.toLocaleString('en-US')}-token window, at most 250k)` : ' (the model\'s window is unknown: half of Hermes\'s 64k floor)') : ''}${lane.armed === false ? ', not armed' : ''}, ${lane.wakePrompt === null ? 'no wake prompt' : lane.wakePrompt ? 'their own wake prompt' : 'the default wake prompt'}`,
     run() {
       cfg.lanes[lane.id] = { targetTokens: target, model: lane.model, ...(codex ? { provider: 'codex', codexHome: codex.homeAsGiven } : {}), ...(hermes ? { provider: 'hermes', hermesHome: hermes.homeAsGiven, hermesBin: hermes.bin } : {}), ...wakePromptField(lane), ...(spec.lane.schedule ? { schedule: spec.lane.schedule } : {}) };
       writeFileSync(cfgPath + '.tmp', JSON.stringify(cfg, null, 2) + '\n');
@@ -914,6 +913,14 @@ try {
   if (cmd === 'plan' || cmd === 'apply') {
     if (!arg) die(`${cmd} needs a spec file.`);
     const spec = loadSpec(arg);
+    // A hermes agent with no fold target gets one from its model's window (OpenRouter's public list; hermes lane leg 4):
+    // half of it, at most 250k. The plan says where it came from. WEFT_NW_MODEL_LIST names a saved list (tests).
+    if (spec.op === 'lane-add' && spec.lane.provider === 'hermes' && spec.lane.targetTokens == null) {
+      const list = process.env.WEFT_NW_MODEL_LIST;
+      const w = await modelWindow(spec.lane.model, list ? { fetchJson: async () => JSON.parse(readFileSync(list, 'utf8')) } : {});
+      spec.lane.targetTokens = foldTargetFor(w);
+      spec.lane.windowTokens = w;
+    }
     const { steps, hub, ctx } = spec.op === 'init' ? initSteps(spec) : laneAddSteps(spec);
     if (cmd === 'plan') {
       // `consent` names the spec field a step waits on: it runs only when the

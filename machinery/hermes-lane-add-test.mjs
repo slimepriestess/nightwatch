@@ -17,7 +17,9 @@ let pass = 0, fail = 0;
 const check = async (name, fn) => { try { await fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n    ${e.message}`); } };
 const scratch = mkdtempSync(join(tmpdir(), 'nw-hermes-add-'));
 const spec = (o) => { const p = join(scratch, `${Math.random().toString(36).slice(2)}.json`); writeFileSync(p, JSON.stringify(o)); return p; };
-const env = (cfg) => { const e = { ...process.env, WEFT_NW_NO_ACTIVATE: '1' }; delete e.WEFT_CONFIG; delete e.NIGHTWATCH_CONFIG; if (cfg) e.WEFT_CONFIG = cfg; return e; };
+const models = join(scratch, 'models.json');
+writeFileSync(models, JSON.stringify({ data: [{ id: 'deepseek/deepseek-v4.1-flash-1017', context_length: 163840 }, { id: 'big/one', context_length: 2000000 }] }));
+const env = (cfg) => { const e = { ...process.env, WEFT_NW_NO_ACTIVATE: '1', WEFT_NW_MODEL_LIST: models }; delete e.WEFT_CONFIG; delete e.NIGHTWATCH_CONFIG; if (cfg) e.WEFT_CONFIG = cfg; return e; };
 const nw = (verb, specPath, cfg) => execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), verb, specPath], { encoding: 'utf8', env: env(cfg) });
 const dies = (verb, specPath, cfg) => { try { nw(verb, specPath, cfg); return null; } catch (e) { return String(e.stderr ?? ''); } };
 
@@ -109,13 +111,20 @@ try {
   await check('refused up front: no telemetry answer, no fold target, a bad model id, adopting, or a hermes persona at init', () => {
     const { telemetry, ...noTel } = lark.lane;
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /telemetry must be true or false/);
-    const { targetTokens, ...noTarget } = lark.lane;
-    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTarget, id: 'a2' } }), cfgPath) ?? '', /needs targetTokens/);
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a3', model: 'not a model id' } }), cfgPath) ?? '', /OpenRouter model id/);
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a4', firstSession: { kind: 'adopt', sessionId: 'x' } } }), cfgPath) ?? '', /starts from its own first session/);
     assert.match(dies('plan', spec({ op: 'init', hub: join(scratch, 'hub2'), lane: { ...lark.lane, id: 'main' }, persona: { about: 'x', person: 'y' } })) ?? '', /added to a hub that exists/);
   });
 
+  await check('no fold target given: it comes from the model\'s window, and the plan says so', () => {
+    const { targetTokens, ...auto } = lark.lane;
+    const said = (m) => JSON.parse(nw('plan', spec({ op: 'lane-add', lane: { ...auto, id: 'auto', model: m } }), cfgPath)).steps.find((x) => x.verb === 'Add').detail;
+    assert.match(said('deepseek/deepseek-v4.1-flash-1017'), /, 82k \(half of the model's 163,840-token window, at most 250k\)/);
+    assert.match(said('big/one'), /, 250k \(half of the model's 2,000,000-token window, at most 250k\)/);
+    assert.match(said('unknown/model'), /, 32k \(the model's window is unknown: half of Hermes's 64k floor\)/);
+    nw('apply', spec({ op: 'lane-add', lane: { ...auto, id: 'auto' } }), cfgPath);
+    assert.equal(cfg().lanes.auto.targetTokens, 81920);
+  });
   await check('the config template carries every ruling wake.sh checks, and telemetry as answered', () => {
     const y = hermesConfigYaml({ model: 'a/b', telemetry: true });
     assert.match(y, /adopt_external_logins: false/); assert.match(y, /guest: false/); assert.match(y, /compression:\n {2}enabled: false/);
