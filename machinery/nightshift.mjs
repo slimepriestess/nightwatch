@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
-import { dropBellNote, hermesBellPlan, hermesClose, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow } from './hermeslane.mjs';
+import { dropBellNote, hermesBellPlan, hermesClose, hermesGateway, hermesLiveSessions, hermesQuietMs, hermesWindow, endSession } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -623,11 +623,7 @@ const io = {
     return existsSync(nw) ? statSync(nw).mtimeMs : 0;
   },
   // `session` (the live session the pid came from) lets a hermes close end its window too.
-  closePid: (pid, session = null) => {
-    if (session?.provider !== 'hermes') return process.kill(pid, 'SIGTERM');
-    const r = closeHermes(session);
-    if (!r.gateway && !r.window) throw new Error(r.notes.join('; '));
-  },
+  closePid: (pid, session = null) => { endSession(pid, session, { closeHermesSession: closeHermes }); },
   cannotAnswer: (sessionId) => sessionCannotAnswer(sessionId),
   lastEntryIsApiError: (sessionId) => {
     if (codexOf(sessionId) || hermesOf(sessionId)) return false;   // a Claude Code transcript's marker; codex and hermes have none
@@ -666,8 +662,8 @@ const io = {
     } catch { return []; }
   },
   killAndWait: (pid, timeoutMs = 30_000, session = null) => {
-    if (session?.provider === 'hermes') closeHermes(session);   // the window too; then wait on the gateway, as for any panel
-    else try { process.kill(pid, 'SIGTERM'); } catch { return true; }
+    // a hermes session ends its window too; then wait on the gateway, as for any panel. Nothing left to stop is gone.
+    try { endSession(pid, session, { closeHermesSession: closeHermes }); } catch { return true; }
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       try { process.kill(pid, 0); } catch { return true; }

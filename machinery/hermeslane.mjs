@@ -172,6 +172,16 @@ export function hermesClose({ gatewayPid, row, sessionId }, { kill = (pid) => pr
   return { window, gateway, notes };
 }
 
+/** End a live session: SIGTERM its pid, or for a hermes session `closeHermesSession(session)` (its window and its
+ *  gateway, each identified first; never a bare SIGTERM to a pid hermesClose hasn't named). Throws what kill throws;
+ *  for a hermes session, throws when nothing could be stopped, with the reasons. */
+export function endSession(pid, session, { kill = (p) => process.kill(p, 'SIGTERM'), closeHermesSession }) {
+  if (session?.provider !== 'hermes') return kill(pid);
+  const r = closeHermesSession(session);
+  if (!r.gateway && !r.window) throw new Error(r.notes.join('; ') || 'nothing to stop');
+  return r;
+}
+
 /** How long the session has been quiet, in ms; null when it can't be read (unknown, which is NOT quiet). */
 export function hermesQuietMs(hermesHome, sessionId, now = Date.now()) {
   const row = hermesSessionRow(hermesHome, sessionId);
