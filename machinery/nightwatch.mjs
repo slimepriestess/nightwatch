@@ -453,10 +453,21 @@ function codexHomeSteps(home, cfg, noActivate) {
   ];
 }
 
+// Where Add agent finds Hermes: the lane's hermesBin or the hub's paths.hermesBin (as named: one that doesn't exist is
+// refused, not quietly looked for elsewhere), else the one beside node, the documented install
+// (~/.local/hermes/venv/bin/hermes, docs/SETUP.md), Hermes's own installer's launcher (~/.local/bin/hermes: the app's
+// server doesn't have the shell's PATH), then PATH. None: refused at the plan, saying how to install it,
+// before anything is made (it used to fail at the read-back with a raw ENOENT and leave an inert home).
 const hermesBinFor = (configured) => {
-  if (configured && existsSync(expand(configured))) return expand(configured);
-  const beside = join(dirname(process.execPath), 'hermes');
-  return existsSync(beside) ? beside : 'hermes';
+  if (configured) {
+    const p = expand(configured);
+    if (!existsSync(p)) die(`${configured} (the hermesBin named for this agent) doesn't exist: check the path, or leave it out and Add agent looks for Hermes itself.`);
+    return p;
+  }
+  for (const p of [join(dirname(process.execPath), 'hermes'), join(HOME, '.local', 'hermes', 'venv', 'bin', 'hermes'), join(HOME, '.local', 'bin', 'hermes')]) if (existsSync(p)) return p;
+  const onPath = (process.env.PATH ?? '').split(':').filter(Boolean).map((d) => join(d, 'hermes')).find((p) => existsSync(p));
+  if (onPath) return onPath;
+  die("Hermes isn't installed, so there's nothing to run this agent on (looked beside node, in ~/.local/hermes, in ~/.local/bin, and on PATH). Install it as docs/SETUP.md says under \"Installing Hermes\", or name it in the hub's paths.hermesBin.");
 };
 // Hermes gets a plain environment, not nightwatch's own (its config paths, the GUI's knobs): a HERMES_HOME isolates its
 // state, not the machine (feedback_sandbox_is_not_isolation; Sonnet's #107 read).

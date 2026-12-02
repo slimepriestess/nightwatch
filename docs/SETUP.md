@@ -379,18 +379,62 @@ house as of this writing.
 ## A Hermes (OpenRouter) lane
 
 Since early December a lane can run on Nous Research's Hermes Agent,
-pointed at any model OpenRouter serves. The config grows the same two
-kinds of fields:
+pointed at any model OpenRouter serves.
+
+### Installing Hermes
+
+Nightwatch doesn't bundle Hermes, any more than it bundles Claude Code
+or Codex: install it once, before Add agent. The version this house has
+run is v0.23.5. Two ways:
+
+**The pinned install** is where Add agent looks first. It's a folder of
+its own, with no shell edits and no background service:
+
+```sh
+git clone --depth 1 --branch v0.23.5 https://github.com/NousResearch/hermes-agent.git ~/.local/hermes/src
+uv venv --python 3.14 ~/.local/hermes/venv
+uv pip install --python ~/.local/hermes/venv/bin/python -e ~/.local/hermes/src
+```
+
+(We ran this with Homebrew's Python 3.14 and uv 0.12.)
+
+**Hermes's own installer** works too, if you skip its setup:
+
+```sh
+curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --skip-setup
+```
+
+It installs under `~/.hermes`, puts the `hermes` command in
+`~/.local/bin` (Add agent looks there as well), and adds `~/.local/bin`
+to your PATH in `~/.zshrc` and `~/.zprofile`. Without `--skip-setup`
+it also runs `hermes setup`, whose last questions offer to start a
+gateway at every login. A Nightwatch agent doesn't need that, and
+answering no is the right answer.
+
+Add agent finds Hermes in this order: a `hermesBin` you name, the hub's
+`paths.hermesBin`, one beside the node Nightwatch runs on,
+`~/.local/hermes/venv/bin/hermes`, `~/.local/bin/hermes`, then PATH.
+If it finds none, it says so before it makes anything.
+
+Once an agent exists, leave its home to Nightwatch: don't run
+`hermes setup`, `hermes gateway install` or `hermes gateway start` with
+`HERMES_HOME` pointed at it. On macOS, `start` and `install` write a
+LaunchAgent that starts a gateway at every login, outside Nightwatch.
+In the first window, if Hermes asks you to pick a provider, pick
+OpenRouter: the wake refuses any other.
+
+### The config
+
+The config grows the same two kinds of fields:
 
 ```jsonc
 "lanes": {
   "ada": {
     "provider": "hermes",
     "hermesHome": "~/hubs/mine/hermes/ada",  // its sessions, its key, its config
-    "hermesBin": "~/.local/bin/hermes",       // the hermes this lane runs — a
+    "hermesBin": "~/.local/hermes/venv/bin/hermes", // the hermes this lane runs — a
     // hand-written lane needs BOTH named (sleep and wake refuse without them);
-    // Add agent resolves the bin for you and writes it here, and a hub-wide
-    // paths.hermesBin, when set, is what it resolves from first
+    // Add agent finds it for you (the order is above) and writes it here
     // targetTokens may be left out: Add agent takes half the model's
     // window from OpenRouter's public list, capped at 250k
   }

@@ -87,6 +87,12 @@ try {
     const steps = JSON.parse(planIn(h2, { ...unbinned, id: 'found' })).steps;
     assert.match(steps.find((x) => x.what === 'that Hermes reads the config').detail, new RegExp(`asks ${bin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} for each ruling`));
   });
+  await check('Hermes\'s own installer\'s launcher (~/.local/bin/hermes) is found too, though the app\'s PATH lacks it', () => {
+    const h3 = join(scratch, 'home-official'); const bin = join(h3, '.local', 'bin', 'hermes');
+    mkdirSync(dirname(bin), { recursive: true }); copyFileSync(fake, bin); chmodSync(bin, 0o755);
+    const steps = JSON.parse(planIn(h3, { ...unbinned, id: 'official' })).steps;
+    assert.ok(steps.find((x) => x.what === 'that Hermes reads the config').detail.includes(`asks ${bin} for each ruling`));
+  });
   await check('a hermesBin that names nothing is refused at the plan, naming it (not quietly looked for elsewhere)', () => {
     const err = diesIn(join(scratch, 'home-bare'), { ...lark.lane, id: 'badbin', hermesBin: '/nowhere/hermes' });
     assert.match(err ?? '', /\/nowhere\/hermes/);
