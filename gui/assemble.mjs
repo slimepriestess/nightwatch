@@ -285,7 +285,7 @@ const STUCK_CARD = {
   offline: { title: 'Can\'t reach the API', window: false, cause: () => 'Connection or DNS failure. They retry on their own once the network is back.' },
   waiting: { title: 'Waiting on you', window: true, cause: (e) => `Waiting for ${Math.round((e.forMs ?? 0) / 60000)} minutes on a permission prompt or a question in their window.` },
   classifier: { title: 'Classifier stops', window: false, cause: (e) => `${e.count} tool calls denied by the auto mode classifier in 30 minutes${e.reason ? ` (latest: ${e.reason})` : ''}. They may be circling something.` },
-  context: { title: 'Context high', window: false, cause: (e) => `At ${Math.round((e.ratio ?? 0) * 100)}% of their context window. ${e.cycleStalled ? 'The midday cycle hasn\'t folded them: its bell was refused or its deadline passed. Force fold folds them now.' : 'Worth a fold at their next seam.'}` },
+  context: { title: 'Context high', window: false, cause: (e) => `At ${Math.round((e.ratio ?? 0) * 100)}% of their context window. ${e.cycleStalled ? 'The context cycle hasn\'t folded them: its bell was refused or its deadline passed. Force fold folds them now.' : 'Worth a fold at their next seam.'}` },
   slept: { title: 'Cut off by sleep', window: true, cause: () => 'This machine went to sleep mid-reply. A short poke in their window resumes them.' },
 };
 // Lane-tagged events that report on a session rather than move it through
@@ -398,7 +398,7 @@ export function assemble(cfg, io, range = '8h') {
     // Context high (Ra, 10/12) is an amber mark: its ratio, not its cause, and the warn status; a stalled
     // midday cycle is the same event as an alarm, drawn red.
     const ctxHigh = e.kind === 'context-high';
-    const tip = ctxHigh ? `${e.cycleStalled ? 'Midday fold stalled' : 'Context high'}, ${Math.round((e.ratio ?? 0) * 100)}%`
+    const tip = ctxHigh ? `${e.cycleStalled ? 'Context fold stalled' : 'Context high'}, ${Math.round((e.ratio ?? 0) * 100)}%`
       : `${TIP[e.kind] ?? e.kind}${e.kept ? `, ${e.kept}/${e.total} kept` : ''}${e.overshoot ? `, ${e.overshoot.ratio}x its target` : ''}${e.grade ? ` (by ${e.grade})` : ''}${e.cause ? ` (${e.cause})` : ''}`;
     // A stray panel reading as a lane is amber (Fable, 10/16): a4fd805's trade, that a true double
     // panel is visible and cheap, holds only if it's visible. A mark, not a card state; no notification.
@@ -625,7 +625,7 @@ export function assemble(cfg, io, range = '8h') {
         alert = {
           kind: pick.cause === 'context' ? 'context-high' : `stuck-${pick.cause}`,
           at: [pick.at, hm(pick.at)],
-          title: pick.cause === 'context' && pick.cycleStalled ? 'Midday fold stalled' : how.title,
+          title: pick.cause === 'context' && pick.cycleStalled ? 'Context fold stalled' : how.title,
           // Three tiers (Ra, 10/12): red = act now, amber = important but not
           // urgent, neutral = routine. Context-high is amber's first citizen;
           // a stalled midday cycle is red again.

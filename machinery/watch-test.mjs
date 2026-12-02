@@ -414,7 +414,7 @@ const spoolNotes = (lane) => { try { return readdirSync(join(mid, 'doorbell', 's
 tick(midCfg);
 const soft = midState().opus?.foldRequest;
 check('midday: at 88% a cycling lane gets a soft request with no deadline', [soft?.tier, soft?.deadline, soft?.sessionId], ['soft', null, 's-mid-opus']);
-check('midday: its bell says midday and promises a reopen, not 08:00', spoolNotes('opus').map((n) => /^\[nightshift\] Midday bell: the opus lane's context is at 88%/.test(n) && /opens a fresh one right away/.test(n)), [true]);
+check('midday: its bell says midday and promises a reopen, not 08:00', spoolNotes('opus').map((n) => /^\[nightshift\] Context bell: the opus lane's context is at 88%/.test(n) && /opens a fresh one right away/.test(n)), [true]);
 check('midday: a lane without middayCycle gets nothing', [midState().fable?.foldRequest ?? null, spoolNotes('fable').length], [null, 0]);
 // The context alarm beside the bell (Ra, 10/12): on a cycling lane the soft
 // bell is the response, so no alarm; a lane without the cycle keeps it.
@@ -438,7 +438,7 @@ append('s-mid-opus', usageAt(960_000));
 tick(midCfg);
 const urgent = midState().opus?.foldRequest;
 check('midday: at 96% the soft request escalates to urgent, about ten minutes out', [urgent?.tier, Math.round((urgent?.deadline - Date.now()) / 60_000)], ['urgent', 10]);
-check('midday: the urgent bell names its deadline', spoolNotes('opus').filter((n) => /^\[nightshift\] URGENT midday bell/.test(n) && /Fold within 10 minutes/.test(n)).length, 1);
+check('midday: the urgent bell names its deadline', spoolNotes('opus').filter((n) => /^\[nightshift\] URGENT context bell/.test(n) && /Fold within 10 minutes/.test(n)).length, 1);
 tick(midCfg);
 check('midday: each tier rings once per session', spoolNotes('opus').length, 2);
 check('midday: the urgent request stands before its deadline, still no warning', midCtx('s-mid-opus').length, 0);
