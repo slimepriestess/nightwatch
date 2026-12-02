@@ -10,7 +10,7 @@
 // hermes_home}. start_time is Hermes's guard against a recycled pid (gateway/status.py _get_process_start_time): clock
 // ticks since boot from /proc on Linux, and on macOS the process's start in epoch centiseconds (RAN 12/01: recorded
 // 1796192060.48 s, `ps -o lstart=` 1796192060 s). We check the same pair Hermes does, with ps on macOS.
-import { readFileSync, writeFileSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
@@ -80,6 +80,36 @@ export function hermesSessionRow(hermesHome, sessionId) {
     const last = Number(r.last_activity_at ?? r.started_at);
     return { lastActivityMs: Number.isFinite(last) ? last * 1000 : null, endedAt: r.ended_at ?? null };
   } catch { return null; } finally { try { db?.close(); } catch {} }
+}
+
+/** The hermes sessions this hub registered that are running now: [{pid, sessionId, provider: 'hermes', at, lane}].
+ *  A row counts while its lane's gateway is live (hermesGateway) and its session is in that home's store and not
+ *  ended. pid is the GATEWAY's (where the session runs), not the row's wake.sh. One session per lane: a lane's home
+ *  runs one gateway, so with two live-looking rows the newest is the session (an older row's session can still sit
+ *  un-ended in the store). `homeOf(lane)` gives the lane's hermesHome. */
+export function hermesLiveSessions(wakecycle, homeOf, deps = {}) {
+  const byLane = new Map();
+  let files = [];
+  try { files = readdirSync(wakecycle).filter((f) => f.startsWith('lane.')); } catch { return []; }
+  for (const f of files) {
+    let e;
+    try { e = JSON.parse(readFileSync(join(wakecycle, f), 'utf8')); } catch { continue; }
+    if (e?.provider !== 'hermes' || !e.lane) continue;
+    const at = Date.parse(e.at);
+    if (!Number.isFinite(at)) continue;
+    const prev = byLane.get(e.lane);
+    if (!prev || at > prev.at) byLane.set(e.lane, { lane: e.lane, sessionId: f.slice('lane.'.length), at });
+  }
+  const out = [];
+  for (const r of byLane.values()) {
+    const home = homeOf(r.lane);
+    const gw = hermesGateway(home, deps);
+    if (!gw) continue;
+    const row = hermesSessionRow(home, r.sessionId);
+    if (!row || row.endedAt !== null) continue;
+    out.push({ pid: gw.pid, sessionId: r.sessionId, provider: 'hermes', at: r.at, lane: r.lane });
+  }
+  return out;
 }
 
 /** How long the session has been quiet, in ms; null when it can't be read (unknown, which is NOT quiet). */

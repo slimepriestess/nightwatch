@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -101,6 +101,27 @@ try {
     assert.equal(hermesQuietMs(scratch('nodb'), SID, now), null, 'no state.db');
     assert.equal(hermesQuietMs(null, SID, now), null);
     assert.equal(hermesSessionRow(home, SID).endedAt, null);
+  });
+
+  await check('live hermes sessions: the lane\'s newest hermes row, on a live gateway, with its session in the store and not ended', async () => {
+    const home = scratch('lhome'), wc = scratch('lwc'), gw = await stand(GW_ARGS), now = Date.now();
+    record(home, { pid: gw.pid, start_time: recordedStart(gw.pid) });
+    stateDb(home, [{ id: SID, started: now / 1000 - 60, last: now / 1000 - 10 }, { id: 'local-ended', started: 1, ended: now / 1000 - 5 }]);
+    const row = (sid, fields) => writeFileSync(join(wc, `lane.${sid}`), JSON.stringify({ lane: 'hx', pid: 4242, provider: 'hermes', at: '2026-12-01T10:00:00Z', ...fields }) + '\n');
+    const homeOf = (l) => (l === 'hx' ? home : null);
+    row(SID, {});
+    writeFileSync(join(wc, 'lane.cc-1'), JSON.stringify({ lane: 'opus', pid: process.pid, provider: 'claude-code', at: '2026-12-01T11:00:00Z' }) + '\n');
+    writeFileSync(join(wc, 'lane.broken'), '{not json');
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [{ pid: gw.pid, sessionId: SID, provider: 'hermes', at: Date.parse('2026-12-01T10:00:00Z'), lane: 'hx' }],
+      'the gateway\'s pid, not the row\'s wake.sh; the claude-code row and a broken row are ignored');
+    assert.deepEqual(hermesLiveSessions(wc, () => null), [], 'a lane with no hermesHome');
+    row('local-ended', { at: '2026-12-01T12:00:00Z' });
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'the newest row is the session, and it has ended');
+    row('local-ended', { at: '2026-12-01T09:00:00Z' });
+    assert.equal(hermesLiveSessions(wc, homeOf)[0]?.sessionId, SID, 'an older ended row is passed over');
+    gw.kill(); await sleep(200);
+    assert.deepEqual(hermesLiveSessions(wc, homeOf), [], 'the gateway has exited');
+    assert.deepEqual(hermesLiveSessions(join(wc, 'missing'), homeOf), [], 'no registry');
   });
 
   await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome', () => {
