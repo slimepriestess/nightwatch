@@ -525,7 +525,7 @@ function ringHermesBell(lane, sessionId, ritual, source, midday) {
     return;
   }
   if (plan.act === 'fail') {
-    log(`bell FAILED for ${lane}: a hermes lane with no hermesHome in the config — nowhere to drop it`);
+    log(`bell FAILED for ${lane}: ${plan.why === 'no hermesHome' ? 'a hermes lane with no hermesHome in the config — nowhere to drop it' : `${plan.why} — the note would never be heard`}`);
     emitEvent('bell-failed', { lane, error: plan.why, alarm: true });
     return;
   }

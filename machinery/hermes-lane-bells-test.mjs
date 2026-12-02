@@ -36,10 +36,11 @@ function envOf(root, cfgFile) {
   return e;
 }
 /** A scratch hub with one hermes lane, lark. `quietMs`: the session row's age of last activity (null: no row). */
-async function hub({ hermesHome = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null } = {}) {
+async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null } = {}) {
   const root = scratch('hub');
   for (const d of ['wakecycle', 'ladder', 'projects', 'hermes-home', 'spool']) mkdirSync(join(root, d), { recursive: true });
   const home = join(root, 'hermes-home');
+  if (plugin) { mkdirSync(join(home, 'plugins', 'nightwatch-bell'), { recursive: true }); writeFileSync(join(home, 'plugins', 'nightwatch-bell', '__init__.py'), ''); }
   const cfg = {
     weftRoot: root, defaultLane: 'lark', timezone: 'UTC',
     schedule: { sleep: hm(-60), wake: hm(240), quietMs: 60_000, orphanQuietMs: 60_000, orphanGraceMs: graceMs },
@@ -108,6 +109,14 @@ try {
     const r = nightshift(h, '--ring', 'lark');
     assert.equal(r.status, 3, r.stdout + r.stderr);
     assert.deepEqual(spoolNotes(h), [], 'a live gateway in a home the config does not name is not the lane\'s');
+  });
+
+  await check('--ring for a lane whose home has no nightwatch-bell plugin: nothing dropped, a loud failure (it would never be heard)', async () => {
+    const h = await hub({ plugin: false });
+    const r = nightshift(h, '--ring', 'lark');
+    assert.deepEqual(spoolNotes(h), []);
+    assert.match(readFileSync(h.log, 'utf8'), /bell FAILED for lark: no nightwatch-bell plugin in the lane's HERMES_HOME — the note would never be heard/);
+    assert.match(readFileSync(h.events, 'utf8'), /"kind":"bell-failed".*"alarm":true/);
   });
 
   // one real tick (--preflight): the live session, the close and the orphan floor decided by the real readers

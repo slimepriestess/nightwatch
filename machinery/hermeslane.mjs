@@ -10,7 +10,7 @@
 // hermes_home}. start_time is Hermes's guard against a recycled pid (gateway/status.py _get_process_start_time): clock
 // ticks since boot from /proc on Linux, and on macOS the process's start in epoch centiseconds (RAN 12/01: recorded
 // 1796192060.48 s, `ps -o lstart=` 1796192060 s). We check the same pair Hermes does, with ps on macOS.
-import { readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
@@ -137,9 +137,11 @@ export function hermesQuietMs(hermesHome, sessionId, now = Date.now()) {
 }
 
 /** What a Hermes lane's bell does: drop it (the gateway is live), skip it (Ra, 11/23: never to a session nobody runs,
- *  and never by starting one), or fail (no hermesHome to drop in). */
+ *  and never by starting one), or fail: no hermesHome to drop in, or no nightwatch-bell plugin there to inject it (a
+ *  note nobody reads would log as rung and never be heard; installing it is Add agent's, leg 4). */
 export function hermesBellPlan({ hermesHome, gateway }) {
   if (!hermesHome) return { act: 'fail', why: 'no hermesHome' };
+  if (!existsSync(join(hermesHome, 'plugins', 'nightwatch-bell', '__init__.py'))) return { act: 'fail', why: "no nightwatch-bell plugin in the lane's HERMES_HOME" };
   if (!gateway) return { act: 'skip', why: 'no live gateway' };
   return { act: 'drop' };
 }
