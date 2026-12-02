@@ -70,7 +70,7 @@ const MD = '.nw-app > .nw-lanes .nw-lane[data-lane="opus"] [data-action="toggle-
 await ev('window.__calls=[]; window.__data=[]');
 await check('midday switch reads off', `document.querySelector('${MD}').getAttribute('aria-pressed')`, 'false');
 await click(MD);
-await check('midday switch asks first', `document.querySelector('.nw-app > .nw-confirm [data-part="title"]').textContent.trim()`, "Turn on opus's midday cycle?");
+await check('midday switch asks first', `document.querySelector('.nw-app > .nw-confirm [data-part="title"]').textContent.trim()`, "Turn on opus's context cycle?");
 await check('nothing acted before yes (midday)', 'window.__calls', []);
 await click('.nw-app > .nw-confirm [data-part="yes"]'); await sleep(200);
 await check('midday switch acts with the agent and on: true', '[window.__calls, window.__data.at(-1)]', [[['toggle-midday', 'opus']], { on: true }]);

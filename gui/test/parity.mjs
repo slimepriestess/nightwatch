@@ -198,5 +198,12 @@ for (const [name, make] of Object.entries(CASES)) {
     console.log(`PASS ${name} (${py.length} bytes, identical)`);
   }
 }
+// The wording pin (12/01): parity proves the twins agree, not what they say.
+// Flipping either twin's strings back to the clock-named words goes red here.
+{
+  const page = renderPage(FIXTURE);
+  if (!page.includes('Context cycle off')) { failures++; console.log('FAIL wording-pin: built page lacks "Context cycle off"'); }
+  if (/Midday/.test(page)) { failures++; console.log('FAIL wording-pin: built page still says "Midday"'); }
+}
 console.log(failures === 0 ? `PARITY CLEAN (${ran} case${ran === 1 ? '' : 's'})` : `PARITY: ${failures} failure(s) — diffs in gui/test/out/`);
 process.exit(failures ? 1 : 0);
