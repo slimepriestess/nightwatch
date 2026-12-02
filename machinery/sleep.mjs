@@ -13,9 +13,9 @@
  * Usage (from inside the session that is going to sleep):
  *   node sleep.mjs [--session <id>] [--target-tokens 250000] [--no-rung]
  */
-import { readFileSync, writeFileSync, existsSync, appendFileSync, copyFileSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, appendFileSync, copyFileSync, statSync, readdirSync, openSync, closeSync, unlinkSync } from 'node:fs';
 import { rungHealth } from './rung-health.mjs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { join } from 'node:path';
 
 import { loadConfig, laneConfig } from './config.mjs';
@@ -24,6 +24,7 @@ import { archiveTranscript, archiveRollout, catchUpArchive } from './archive.mjs
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findRollout } from './codexlane.mjs';
+import { hermesGateway, hermesWindow, endWindow } from './hermeslane.mjs';
 // Code finds code beside ITSELF (the machinery dir), never in the hub's
 // state dir — the pointer-model split (rehearsal finding 5, 10/7).
 const MACHINERY_DIR = dirname(fileURLToPath(import.meta.url));
@@ -94,7 +95,7 @@ const emergency = args.includes('--emergency');
 // action to be a typo's default. Two guards:
 //
 // 1) Every argument must be a known flag (or a known flag's value).
-const KNOWN = { '--session': 1, '--lane': 1, '--target-tokens': 1, '--emergency': 0, '--no-rung': 0, '--force-lane': 0 };
+const KNOWN = { '--session': 1, '--lane': 1, '--target-tokens': 1, '--emergency': 0, '--no-rung': 0, '--force-lane': 0, '--wait-turn-ms': 1, '--detached': 0 };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (!(a in KNOWN)) {
@@ -293,6 +294,90 @@ if (!SRC || !existsSync(SRC)) {
   process.exit(2);
 }
 
+// ── A hermes lane folding itself: after this turn, from its own session ──
+// The ritual runs this script inside the agent's own turn, and a hermes turn runs in its gateway, so (RAN 12/02,
+// anima_dev/nightwatch_hermes_lane_plan.md) `hermes gateway stop` refuses ("N live session(s) would be interrupted")
+// until the turn ends, and hermesfold's quiet gate refuses a session active seconds ago. So while the lane's gateway
+// is live this script re-runs itself in its own session (its parent, this process, exits at once, so it is reparented
+// and Hermes's shutdown sweep of the turn's descendants can't reach it) and returns. The background run waits for the
+// turn to end (the stop going through is the detector; never --yes, which would interrupt it), ends the window as
+// nightshift's close does (so nothing typed into it starts a new gateway mid-fold), then folds. The checkpoint the
+// agent writes after this, in the same turn, is the one folded.
+const DETACHED = args.includes('--detached');
+// One waiter per lane and session: the ritual run twice in a turn would otherwise fold twice (two rows, two archives;
+// Sonnet's #105 re-check). Its pid file names it; a pid counts only while it is still a detached sleep.mjs for this
+// session (a recycled pid is someone else).
+const WAIT_FILE = join(WEFT, 'wakecycle', `hermes-fold.${lane}.${sessionId}.pid`);
+// The file first names the run that claims it (written exclusively, so two runs at the same instant can't both start a
+// waiter; Sonnet's #105 re-check), then the waiter it starts. Either counts while it is a live sleep.mjs for this
+// session. A file younger than 5 s is never taken for stale: another run may be between creating it and writing it.
+const waitingPid = () => {
+  try {
+    const pid = Number(readFileSync(WAIT_FILE, 'utf8').trim());
+    if (!(pid > 1)) return null;
+    const cmd = execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim();
+    return /sleep\.mjs/.test(cmd) && cmd.includes(sessionId) ? pid : null;
+  } catch { return null; }
+};
+const claimWait = () => { try { writeFileSync(WAIT_FILE, `${process.pid}\n`, { flag: 'wx' }); return true; } catch (e) { if (e.code === 'EEXIST') return false; throw e; } };
+if (HERMES && DETACHED) process.on('exit', () => { try { if (readFileSync(WAIT_FILE, 'utf8').trim() === String(process.pid)) unlinkSync(WAIT_FILE); } catch {} });
+if (HERMES && !DETACHED && hermesGateway(laneCfg.hermesHome)) {
+  const alreadyWaiting = (pid) => {
+    console.log(`sleep.mjs: a fold is already waiting for this session (pid ${pid ?? '?'}); it runs when this turn ends. Nothing more was started.`);
+    process.exit(0);
+  };
+  if (!claimWait()) {
+    const already = waitingPid();
+    if (already) alreadyWaiting(already);
+    let age = Infinity; try { age = Date.now() - statSync(WAIT_FILE).mtimeMs; } catch {}
+    if (age < 5_000) alreadyWaiting(null);              // claimed a moment ago by another run, mid-start
+    try { unlinkSync(WAIT_FILE); } catch {}             // a stale file (its waiter gone, or a recycled pid)
+    if (!claimWait()) alreadyWaiting(waitingPid());     // another run claimed it between our read and our unlink
+  }
+  const logFile = join(WEFT, 'wakecycle', `hermes-fold.${lane}.log`);
+  const fd = openSync(logFile, 'a');
+  const rest = [];
+  for (let i = 0; i < args.length; i++) { if (args[i] === '--session') { i++; continue; } rest.push(args[i]); }
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest, '--session', sessionId, '--detached'],
+    { detached: true, stdio: ['ignore', fd, fd], cwd: process.cwd(), env: process.env });
+  child.unref(); closeSync(fd);
+  writeFileSync(WAIT_FILE, `${child.pid}\n`);
+  console.log(`sleep.mjs: ${lane}'s gateway is serving this turn, so the fold runs when this turn ends (a turn can't stop its own gateway). `
+    + `It is waiting in the background (pid ${child.pid}); its log is ${logFile}. Finish the ritual in this turn: the checkpoint you write now is the one folded.`);
+  process.exit(0);
+}
+if (HERMES && DETACHED) {
+  const say = (line) => console.error(`${new Date().toISOString()} sleep.mjs (background, ${lane}): ${line}`);
+  const waitMs = Number(flag('--wait-turn-ms', '600000'));
+  const until = Date.now() + (Number.isFinite(waitMs) && waitMs >= 0 ? waitMs : 600000);
+  for (let tries = 1; ; tries++) {
+    let out = '';
+    try {
+      out = execFileSync(laneCfg.hermesBin, ['gateway', 'stop'], { env: { ...process.env, HERMES_HOME: laneCfg.hermesHome }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
+      say(`the turn has ended: gateway stop went through on try ${tries} (${out.trim().split('\n')[0] || 'no output'})`);
+      break;
+    } catch (e) {
+      out = `${e.stdout ?? ''}${e.stderr ?? ''}` || e.message;
+      const first = out.trim().split('\n')[0];
+      if (!/Refusing to stop the gateway/.test(out) || Date.now() >= until) {
+        const why = /Refusing/.test(out) ? `the turn was still live after ${Math.round((Date.now() - until + (waitMs || 0)) / 1000)} s` : `gateway stop failed: ${first}`;
+        say(`giving up, nothing folded: ${why}`);
+        try { appendFileSync(CFG.paths.events, JSON.stringify({ at: new Date().toISOString(), kind: 'trim-failed', lane, provider: PROVIDER, session: sessionId, cause: `background hermes fold: ${why}`, alarm: true }) + '\n'); } catch {}
+        process.exit(1);
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+    }
+  }
+  let row = null;
+  try { row = JSON.parse(readFileSync(join(WEFT, 'wakecycle', `lane.${sessionId}`), 'utf8')); } catch {}
+  const win = hermesWindow(row, sessionId);
+  if (!win) say(`no window to end (the row's pid ${row?.pid ?? '?'} is not a running wake.sh with a hermes resuming ${sessionId.slice(0, 8)}…)`);
+  else {
+    try { const w = endWindow(win); say(`ended hermes window pid ${win.pid} (wake.sh ${win.wakePid}'s hermes --resume ${sessionId.slice(0, 8)}…; ${w.how} after ${(w.ms / 1000).toFixed(1)} s${w.wakeExited ? '' : ', its wake.sh not yet exited'})`); }
+    catch (e) { say(`the window's hermes ${win.pid} couldn't be stopped: ${e.message}`); }
+  }
+}
+
 // ── Trim the transcript into tomorrow's tail ──
 let trimOut;
 try {
@@ -304,7 +389,7 @@ try {
       : HERMES
         ? ['--disable-warning=ExperimentalWarning', join(MACHINERY_DIR, 'hermesfold.mjs'), '--home', laneCfg.hermesHome,
           '--bin', laneCfg.hermesBin, '--session', sessionId, '--target', String(target), '--checkpoint', CHECKPOINT,
-          '--archive', join(CFG.paths.transcriptArchive, 'hermes', lane)]
+          '--archive', join(CFG.paths.transcriptArchive, 'hermes', lane), ...(DETACHED ? ['--quiet-ms', '0'] : [])]
         : [join(MACHINERY_DIR, 'trim.mjs'), sessionId, '--target-tokens', String(target)], { encoding: 'utf8' }),
   );
 } catch (e) {
@@ -486,7 +571,7 @@ writeFileSync(
 
 console.log(JSON.stringify({ slept: true, tail: trimOut.newSessionId, keptEntries: trimOut.keptEntries, estTokens: trimOut.estTokens, targetTokens: trimOut.targetTokens ?? target, ...(trimOut.overshoot ? { overshoot: trimOut.overshoot } : {}), cutAt: trimOut.cutAt, ladderRungs: visible.length }, null, 2));
 if (trimOut.overshoot) {
-  console.log(`\nNOTE: this fold kept ~${trimOut.estTokens} tokens against a ${trimOut.targetTokens ?? target} target (${trimOut.overshoot.ratio}x): the tail has to start at a human prompt, and the nearest one was ${trimOut.overshoot.extendedEntries} entries before the target. The wake will be larger than usual.`);
+  console.log(`\nNOTE: this fold kept ~${trimOut.estTokens} tokens against a ${trimOut.targetTokens ?? target} target (${trimOut.overshoot.ratio}x): the tail has to start at a human prompt${Number.isFinite(trimOut.overshoot.extendedEntries) ? `, and the nearest one was ${trimOut.overshoot.extendedEntries} entries before the target` : ''}. The wake will be larger than usual.`);
 }
 // The hub's own machinery and config (pointer model, 10/7), never weft's path.
 console.log(`\nwake with:  ${CFG.__configFile ? `NIGHTWATCH_CONFIG="${CFG.__configFile}" ` : ''}sh "${join(MACHINERY_DIR, 'wake.sh')}" ${lane}`);
