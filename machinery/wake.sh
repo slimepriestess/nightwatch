@@ -433,7 +433,7 @@ import(process.argv[1]).then((m) => {
 });' "file://$WAKECYCLE_DIR/config.mjs" "$LANE" 2>/dev/null)"
   case $? in
     0) if [ -n "$WAKE_PROMPT" ] && [ "$WEFT_PROVIDER" = hermes ]; then
-         echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: lanes.$LANE.wakePrompt not passed to a hermes lane yet (no confirmed slot on a resume; leg 4)" >> "$WEFT_LOG"
+         echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: lanes.$LANE.wakePrompt not passed to a hermes lane (Hermes has no confirmed slot for a first message on a resume; a hermes lane wakes idle, its bells reach it through the plugin)" >> "$WEFT_LOG"
        elif [ -n "$WAKE_PROMPT" ]; then set -- "$@" "$WAKE_PROMPT"; fi ;;
     3) echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: lanes.$LANE.wakePrompt ignored (${WAKE_PROMPT#REFUSED }); waking without a prompt" >> "$WEFT_LOG" ;;
     *) echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) wake for $LANE: couldn't read lanes.$LANE.wakePrompt; waking without a prompt" >> "$WEFT_LOG" ;;

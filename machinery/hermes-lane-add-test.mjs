@@ -81,6 +81,12 @@ try {
     for (const [k] of HERMES_RULINGS) assert.ok(log.includes(`config get ${k}`), k);
     assert.match(log, new RegExp(`sessions import --from claude ${join(home, 'nightwatch-first-session.jsonl')}\ngateway stop`), 'and the gateway the import started is stopped (RAN 12/02: `sessions import` starts one; it would idle 10 min)');
   });
+  await check('the checkpoint section tells a hermes agent its bells come through the plugin, with no watcher to arm (the 12/02 real-window first wake reasoned about one)', () => {
+    const cp = readFileSync(join(hub, 'checkpoint.md'), 'utf8');
+    const section = cp.slice(cp.indexOf('## lark lane'));
+    assert.match(section, /You run on Hermes: your bells arrive in your session through the nightwatch-bell plugin, so there is no watcher for you to arm/);
+    assert.doesNotMatch(cp.slice(cp.indexOf('## alpha lane'), cp.indexOf('## lark lane')), /You run on Hermes/, 'a Claude Code lane\'s note is unchanged');
+  });
   await check('the receipt names that first session, so the first wake is a resume (created, not firstWake)', () => {
     const r = JSON.parse(readFileSync(join(hub, 'wakecycle', 'next-wake.lark.json'), 'utf8'));
     assert.deepEqual([r.lane, r.sessionId, r.created, r.firstWake], ['lark', '20261202_120000_ab12cd', true, undefined]);

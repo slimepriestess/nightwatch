@@ -65,7 +65,9 @@ function fillHubClaude(ctx) {
 }
 
 function firstWakeNote(ctx) {
-  const fold = `Tonight at ${ctx.sleep} you'll get a note that it's time to sleep: write your first rung, then the fold runs, then update your checkpoint section. ${ctx.person} can see from Nightwatch whether you're awake.`;
+  // A hermes agent reads the whole shared checkpoint, other lanes' watcher duties included; its bells come another way.
+  const runtime = ctx.provider === 'hermes' ? 'You run on Hermes: your bells arrive in your session through the nightwatch-bell plugin, so there is no watcher for you to arm. ' : '';
+  const fold = runtime + `Tonight at ${ctx.sleep} you'll get a note that it's time to sleep: write your first rung, then the fold runs, then update your checkpoint section. ${ctx.person} can see from Nightwatch whether you're awake.`;
   if (ctx.siblings.length) {
     // A lane joining siblings gets an OFFER, not an assertion (Ra, 10/13:
     // "much softer and more invitation-shaped than just asserting
@@ -367,7 +369,7 @@ function laneAddSteps(spec) {
   if (cfg.lanes?.[lane.id]) die(`The agent "${lane.id}" already exists.`);
   const siblings = Object.keys(cfg.lanes ?? {});
   const sleep = cfg.schedule?.sleep ?? '02:00';
-  const ctx = { name: cfg.persona?.name ?? null, person: cfg.persona?.person ?? 'your person', model: lane.model, sleep, hub, laneId: lane.id, siblings };
+  const ctx = { name: cfg.persona?.name ?? null, person: cfg.persona?.person ?? 'your person', model: lane.model, sleep, hub, laneId: lane.id, siblings, provider: lane.provider };
   const target = lane.targetTokens ?? 250_000;
   const noActivate = !!process.env.WEFT_NW_NO_ACTIVATE;
   const cpPath = expand(cfg.paths?.checkpoint ?? join(hub, 'checkpoint.md'));
