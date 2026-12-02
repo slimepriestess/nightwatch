@@ -1044,7 +1044,7 @@ fn arm_lane(h: &Hub, lane: Option<&str>, d: &serde_json::Value) -> Result<String
     let lane = h.check_lane(lane)?;
     let on = d.get("on").and_then(|x| x.as_bool()).ok_or("arm-lane needs on: true|false")?;
     arm(h, &lane, on)?;
-    Ok(if on { format!("{lane} armed: belled at their sleep time and woken at their wake time.") } else { format!("{lane} disarmed: no nightly bell or scheduled wake until they're armed again. A midday bell or Fold now still folds them.") })
+    Ok(if on { format!("{lane} armed: belled at their sleep time and woken at their wake time.") } else { format!("{lane} disarmed: no nightly bell or scheduled wake until they're armed again. A context bell or Fold now still folds them.") })
 }
 
 // One lane's midday cycle switch, beside the bell (Ra, 10/12). On writes the
@@ -1058,10 +1058,10 @@ fn toggle_midday(h: &Hub, lane: Option<&str>, d: &serde_json::Value) -> Result<S
     let key = format!("lanes.{lane}.middayCycle");
     if on {
         cfg_set(h, &key, &serde_json::json!({"softPct": 0.85, "urgentPct": 0.95, "urgentMin": 10}))?;
-        Ok(format!("{lane}'s midday cycle is on: asked to fold at 85% of their window, and within ten minutes at 95%."))
+        Ok(format!("{lane}'s context cycle is on: asked to fold at 85% of their window, and within ten minutes at 95%."))
     } else {
         cfg_unset(h, &key)?;
-        Ok(format!("{lane}'s midday cycle is off: they fold only at their nightly bell."))
+        Ok(format!("{lane}'s context cycle is off: they fold only at their nightly bell."))
     }
 }
 
