@@ -331,6 +331,74 @@ const usageLine = (id, agoMs, ctxTokens, outTokens) => JSON.stringify({
   check('request: a request 50m past its deadline with no outcome is no longer pending', !L(s, 'opus').foldRequest, JSON.stringify(L(s, 'opus').foldRequest));
 }
 
+// ---- probes: fold tempo — the card tracks the cycle's real phases (Ra, 12/1).
+// Fixture = the real opus midday cycle of 12/1 (events.jsonl, PST):
+// 15:55:29 fold-requested(soft) → 15:57:16 folded → 15:57:52 met →
+// 16:03:53 panel-closed → 16:04:53 wake-launched → 16:05:53 wake-confirmed
+// (new session). The GUI used to read "done" at met, eight minutes early.
+{
+  const OLD = '6cec91b2-e57a-4fbd-8018-a59bf92211b3';
+  const NEW = 'e00a1f49-aaaa-bbbb-cccc-000000000001';
+  const io = (events, aliveSid) => ({
+    readText: (p) => p === '/ev' ? events : p === '/armed' ? 'fable'
+      : p === '/cs/7.json' && aliveSid ? JSON.stringify({ pid: 7, sessionId: aliveSid, status: 'idle' })
+      : aliveSid && p === `/wc/lane.${aliveSid}` ? JSON.stringify({ lane: 'fable', pid: 7 }) : null,
+    readDir: (p) => p === '/cs' && aliveSid ? ['7.json'] : p === '/wc' && aliveSid ? [`lane.${aliveSid}`] : [],
+    stat: () => null, readTail: () => null,
+    livePids: () => aliveSid ? [7] : [], psCommand: () => 'claude',
+    now: () => NOW,
+  });
+  const cfgCS = { ...cfg, paths: { ...cfg.paths, claudeSessions: '/cs' } };
+  const ev = (agoMs, kind, extra = {}) => JSON.stringify({ at: iso(agoMs), kind, lane: 'fable', ...extra });
+  const alive = JSON.stringify({ at: iso(30e3), kind: 'daemon-alive', armed: ['fable'] });
+  const seq = (upTo) => [alive,
+    ev(630e3, 'fold-requested', { tier: 'soft', session: OLD, deadline: null }),
+    ev(517e3, 'folded', { session: OLD }),
+    ev(481e3, 'fold-request-met', { session: OLD }),
+    ...(upTo >= 1 ? [ev(120e3, 'panel-closed', { session: OLD })] : []),
+    ...(upTo >= 2 ? [ev(60e3, 'wake-launched'), ev(59e3, 'wake-exec')] : []),
+    ...(upTo >= 3 ? [ev(15e3, 'wake-confirmed', { session: NEW })] : []),
+  ].join('\n');
+
+  // Phase 1: folded, window still open. met must not knock the state back to
+  // plain awake (the blue-dot-at-2m23s bug), and the request reads refreshing.
+  let s = assemble(cfgCS, io(seq(0), OLD), '8h');
+  check('tempo: met with the window still open → state folding, not awake',
+    s.LANES[0].state === 'folding', `state=${s.LANES[0].state}`);
+  check('tempo: met with the window still open → phase refreshing',
+    s.LANES[0].foldRequest?.phase === 'refreshing', JSON.stringify(s.LANES[0].foldRequest));
+
+  // Phase 2: panel closed, not yet relaunched. The cycle is still on.
+  s = assemble(cfgCS, io(seq(1), null), '8h');
+  check('tempo: panel-closed → phase closed (cycle not over)',
+    s.LANES[0].foldRequest?.phase === 'closed', JSON.stringify(s.LANES[0].foldRequest));
+
+  // Phase 3: relaunching.
+  s = assemble(cfgCS, io(seq(2), null), '8h');
+  check('tempo: wake-launched → phase launching',
+    s.LANES[0].foldRequest?.phase === 'launching', JSON.stringify(s.LANES[0].foldRequest));
+
+  // Phase 4: the new session confirms — only now is the narration done.
+  s = assemble(cfgCS, io(seq(3), NEW), '8h');
+  check('tempo: wake-confirmed (new session) → no narration left',
+    s.LANES[0].foldRequest === undefined, JSON.stringify(s.LANES[0].foldRequest));
+
+  // already-awake ends the cycle whatever session it names: nightshift's
+  // one emit site deletes the pending refreshWake as it fires, so no reopen
+  // is coming (Sonnet's nightwatch#99 post-merge read overturned the
+  // identity filter that briefly lived here — it kept a dropped refresh on
+  // the card for hours in replay).
+  s = assemble(cfgCS, io([seq(0), ev(400e3, 'already-awake', { session: OLD })].join('\n'), OLD), '8h');
+  check('tempo: already-awake (even about the folded session) ends the cycle',
+    s.LANES[0].foldRequest === undefined, JSON.stringify(s.LANES[0].foldRequest));
+
+  // Forced folds ride the same rails: forced + open window = folding too.
+  s = assemble(cfgCS, io([alive, ev(630e3, 'fold-requested', { session: OLD, deadline: iso(640e3) }),
+    ev(481e3, 'fold-forced', { session: OLD })].join('\n'), OLD), '8h');
+  check('tempo: forced with the window still open → state folding',
+    s.LANES[0].state === 'folding', `state=${s.LANES[0].state}`);
+}
+
 // ---- probe: a fold that overshot its target says so in the log (fix 5, 10/9).
 {
   const LC = { ...cfg, lanes: { opus: { targetTokens: 150_000 } } };

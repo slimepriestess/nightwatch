@@ -574,3 +574,10 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
 .nw-timeline [data-part="activity"] [data-part="cursor-label"] { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap;
   transform: translate(-50%, calc(-100% - 8px)); font: 700 10px var(--mw-mono); font-variant-numeric: tabular-nums; color: var(--mw-lcd); text-shadow: 0 0 6px var(--mw-lcd); }
 .nw-timeline [data-part="activity"] [data-part="cursor-label"][data-turned="true"] { transform-origin: 0 0; transform: rotate(90deg) translate(calc(-100% - 8px), -50%); }
+
+/* ---- fold tempo (Ra, 12/1): a lane mid-cycle keeps the cycle's color from
+   bell to fresh window — the dot stays purple through the close and the
+   relaunch instead of dropping to sleeping grey mid-cycle. data-stage rides
+   the card and the persona dot for every phase of a fold request. ---- */
+.nw-lane[data-stage] { --state: var(--mw-folding); }
+[data-part="persona-agents"] li[data-stage] { --state: var(--mw-folding); }

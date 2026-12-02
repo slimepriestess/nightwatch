@@ -160,17 +160,27 @@ const STATE_WORD = {
 };
 const STAGE_TIP = {
   cycling: 'Midday fold: folding at their own seam, then reopening right away',
+  finishing: 'Folded; the window closes once the session goes quiet',
+  closed: 'Window closed; reopening next',
+  launching: 'Reopening: the fresh window is launching',
   refreshing: 'Closed, folding, and reopening now',
   rung: 'Rung written; the fold is next',
 };
+// The cycle's phases walk the machinery's own events (Ra, 12/1): Cycling
+// from the bell, Finishing from the fold to the close, Closed to the
+// launch, Reopening to the registry's confirm. The stage stays on the card
+// the whole way, so the cycle reads purple from bell to fresh window.
 function stage(L) {
   const alive = L.state === 'awake' || L.state === 'belled' || L.state === 'folding';
-  if (L.foldRequest?.tier && (alive || L.foldRequest.phase === 'refreshing')) return 'cycling';
-  if (L.foldRequest?.phase === 'refreshing') return 'refreshing';
+  const fr = L.foldRequest;
+  if (fr?.phase === 'launching') return 'launching';
+  if (fr?.phase === 'closed') return 'closed';
+  if (fr?.phase === 'refreshing') return fr.tier ? 'finishing' : 'refreshing';
+  if (fr?.tier && alive) return 'cycling';
   if (L.state === 'belled' && L.rungWritten) return 'rung';
   return null;
 }
-const STAGE_WORD = { cycling: 'Cycling', refreshing: 'Reopening', rung: "Rung's in" };
+const STAGE_WORD = { cycling: 'Cycling', finishing: 'Finishing', closed: 'Closed', launching: 'Reopening', refreshing: 'Reopening', rung: "Rung's in" };
 const state_word = (L) => { const s = stage(L); return s ? STAGE_WORD[s] : (STATE_WORD[L.state] ?? L.state); };
 const state_tip = (L) => { const s = stage(L); return (s ? STAGE_TIP[s] : STATE_TIP[L.state]) + (L.activity && ACTIVITY_TIP[L.activity] ? ` · ${ACTIVITY_TIP[L.activity]}` : ''); };
 
@@ -268,8 +278,17 @@ function fold_request(L, nowIso) {
     return `<li data-part="fold-request" data-phase="requested" data-tip="${what}: if ${esc(laneName(L))} hasn't folded by then, they're folded anyway">${icon('fold')}`
       + `<span>${fr.tier ? 'Midday fold' : 'Bell rung'} · forcing in </span><time data-part="countdown" datetime="${esc(fr.deadline)}">${mins}m</time></li>`;
   }
-  return `<li data-part="fold-request" data-phase="refreshing" data-tip="${what}: folded; the window closes and a fresh one opens">${icon('fold')}`
-    + `<span>Folded${fr.forced ? ' (forced)' : ''} · waking fresh</span></li>`;
+  // After the fold the row walks the cycle's real phases (Ra, 12/1): the
+  // old card declared "waking fresh" at the fold, eight minutes before the
+  // window actually closed and reopened.
+  const PHASE_ROW = {
+    refreshing: ['Folded · finishing up', 'folded; the window closes once the session goes quiet'],
+    closed: ['Closed · reopening', 'window closed; the fresh one launches next'],
+    launching: ['Reopening now', 'the fresh window is launching'],
+  };
+  const [row, tip] = PHASE_ROW[fr.phase] ?? PHASE_ROW.refreshing;
+  return `<li data-part="fold-request" data-phase="${esc(fr.phase)}" data-tip="${what}: ${tip}">${icon('fold')}`
+    + `<span>${fr.forced ? row.replace('Folded', 'Folded (forced)') : row}</span></li>`;
 }
 
 // Plan usage on the persona card (Ra, 11/19): one bar per window the plan
@@ -352,7 +371,7 @@ function persona_groups(ctx) {
     // The persona card (Ra, 10/7): a header (badge, name, the caret that folds
     // the card's own body) and a body: one light per agent, a show/hide-agents
     // button and the persona's settings. Hidden agents leave the card standing.
-    const dots = lanes.map((L) => `<li data-lane="${esc(L.id)}" data-state="${L.state}"${L.activity ? ` data-activity="${L.activity}"` : ''}` +
+    const dots = lanes.map((L) => `<li data-lane="${esc(L.id)}" data-state="${L.state}"${stage(L) ? ` data-stage="${stage(L)}"` : ''}${L.activity ? ` data-activity="${L.activity}"` : ''}` +
       ` data-tip="${esc(laneName(L))}: ${L.state}${L.activity ? ` · ${L.activity}` : ''}"></li>`).join('');
     const nm = esc(p.name);
     return `<section class="nw-persona" data-persona="${esc(p.id)}"${p.hub ? ` data-hub="${esc(p.hub)}"` : ''} data-state="${pstate}" data-open="true" aria-label="${nm}">` +
