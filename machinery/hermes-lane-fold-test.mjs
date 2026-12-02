@@ -40,7 +40,8 @@ function hub({ hermesHome = true } = {}) {
   db.close();
   writeFileSync(join(home, 'config.yaml'), 'model:\n  provider: openrouter\ncontext_file_max_chars: 100000\n');
   const bin = join(root, 'fake-hermes');
-  writeFileSync(bin, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HERMES_HOME/fakebin.log"\nexit 0\n');
+  writeFileSync(bin, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HERMES_HOME/fakebin.log"\n'
+    + 'if [ "$1 $2" = "sessions refresh-prompts" ] && [ -f "$HERMES_HOME/.refreshfail" ]; then echo "refresh exploded" >&2; exit 1; fi\nexit 0\n');
   chmodSync(bin, 0o755);
   writeFileSync(join(root, 'wakecycle', `lane.${SID}`), JSON.stringify({ lane: 'solo', pid: 1, provider: 'hermes' }) + '\n');
   const config = join(root, 'nightwatch.config.json');
@@ -81,6 +82,22 @@ function sleep(h) {
   const r = sleep(h);
   check('a hermes lane without hermesHome and hermesBin is refused, exit 2', r.status === 2 && /hermesHome and hermesBin/.test(r.stderr), `${r.status} ${r.stderr.slice(-300)}`);
   check('and nothing was written', readFileSync(join(h.root, 'ladder', 'folds.jsonl'), 'utf8') === '' && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+}
+
+{
+  // A failure after the commit (refresh-prompts here): the rows ARE folded, so sleep.mjs records the fold, says the
+  // prompt may be stale, and alarms; it must not report a skipped fold (Sonnet's #97 ask 1).
+  const h = hub();
+  writeFileSync(join(h.home, '.refreshfail'), '');
+  const r = sleep(h);
+  const rows = readFileSync(join(h.root, 'ladder', 'folds.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const events = existsSync(join(h.root, 'events.jsonl')) ? readFileSync(join(h.root, 'events.jsonl'), 'utf8') : '';
+  check('post-commit failure: the fold is recorded, not skipped (exit 0, one row naming the failure)',
+    r.status === 0 && rows.length === 1 && /refresh/.test(rows[0].postCommitFailed ?? ''), `${r.status} ${JSON.stringify(rows)} ${r.stderr.slice(-300)}`);
+  check('post-commit failure: no trim-failed event, and an alarm that the prompt may be stale',
+    !/"trim-failed"/.test(events) && /"kind":"fold-prompt-stale"[^\n]*"alarm":true/.test(events), events.slice(-400));
+  check('post-commit failure: next-wake is written (the wake refreshes the prompt again)', existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
+  check('post-commit failure: stderr says what happened', /folded.*prompt/i.test(r.stderr), r.stderr.slice(-300));
 }
 
 for (const r of roots) rmSync(r, { recursive: true, force: true });
