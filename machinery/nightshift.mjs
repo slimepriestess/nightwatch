@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { providerOf, configEnv, contextOfEntries, loadConfig, reloadConfig, switchboardLane } from './config.mjs';
 import { cannotAnswer, liveTranscriptPath } from './deadwake.mjs';
 import { codexBellPlan, codexBinFor, codexLiveSessions, codexQuietMs, queueBell } from './codexlane.mjs';
+import { dropBellNote, hermesBellPlan, hermesGateway, hermesLiveSessions, hermesQuietMs } from './hermeslane.mjs';
 import { claudeVersionLines, flagLines, nodeLines, nodeRealIo, realIo as claudeVersionIo, wakePromptLines } from './versioncheck.mjs';
 
 const HOME = homedir();
@@ -255,7 +256,30 @@ function liveSessions() {
     seenPids.add(s.pid);
     out.push(s);
   }
+  // A hermes lane's session (hermes lane plan, leg 3) runs in its gateway: live while the gateway named in the lane's
+  // HERMES_HOME is (its pid is the gateway's, not the registry's wake.sh) and the session hasn't ended.
+  for (const s of hermesLiveSessions(WAKECYCLE, hermesHomeOf)) {
+    if (seenPids.has(s.pid)) continue;
+    seenPids.add(s.pid);
+    out.push({ pid: s.pid, sessionId: s.sessionId, provider: 'hermes', at: s.at });
+  }
   return out;
+}
+const hermesHomeOf = (lane) => CFG.lanes?.[lane]?.hermesHome ?? null;
+// A hermes session's lane, from the registry's own row: {lane, home} (home null when the lane names no hermesHome),
+// or null for any other session.
+function hermesOf(sessionId) {
+  try {
+    const e = JSON.parse(readFileSync(join(WAKECYCLE, `lane.${sessionId}`), 'utf8'));
+    return e.provider === 'hermes' ? { lane: e.lane, home: hermesHomeOf(e.lane) } : null;
+  } catch { return null; }
+}
+// What to call a session whose quiet can't be read, for the QUIET UNKNOWN line (codex's wording unless it is hermes).
+function quietUnknownWhat(sessionId) {
+  const sid8 = sessionId.slice(0, 8);
+  return hermesOf(sessionId)
+    ? `hermes session ${sid8}… has no readable session row (or its lane no hermesHome)`
+    : `codex session ${sid8}… has no readable rollout (or its lane no codexHome)`;
 }
 // A codex session's lane, from the registry's own row ({lane, provider}): {lane, home} (home null when the lane
 // names no codexHome), or null for a Claude Code session or one the hub never registered.
@@ -268,7 +292,7 @@ function codexOf(sessionId) {
 // Whether a session can take a prompt at all: Claude Code's "Prompt is too long" tail. A codex session has no such
 // transcript; its rollout isn't read here, so it never counts as dead (its quiet and the orphan floor still apply).
 function sessionCannotAnswer(sessionId) {
-  if (codexOf(sessionId)) return false;
+  if (codexOf(sessionId) || hermesOf(sessionId)) return false;
   return cannotAnswer(liveTranscriptPath(sessionId, PROJECT_DIR));
 }
 // Lane attribution with its GRADE, because not every answer is evidence
@@ -358,6 +382,7 @@ function laneSessionsRanked(sessions, attribution, lane) {
 // (nightwatch#24; liveTranscriptPath in deadwake.mjs, the fold's own rules).
 function contextNow(sessionId, lane) {
   if (codexOf(sessionId)) return null;   // a codex rollout's usage is leg 4's (usage-tee); unknown, so no full-window rule
+  if (hermesOf(sessionId)) return null;  // a hermes session's usage is leg 4's too
   try {
     const lines = readFileSync(liveTranscriptPath(sessionId, PROJECT_DIR), 'utf8').split('\n').filter((l) => l.trim()).slice(-400);
     const entries = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -370,6 +395,9 @@ function transcriptQuietMs(sessionId) {
   // or orphan-fold it at once while it worked.
   const cx = codexOf(sessionId);
   if (cx) return cx.home ? codexQuietMs(cx.home, sessionId) ?? 0 : 0;
+  // A hermes session is quiet by its row's last_activity_at, under the same rule: unknown is not quiet.
+  const hx = hermesOf(sessionId);
+  if (hx) return hx.home ? hermesQuietMs(hx.home, sessionId) ?? 0 : 0;
   try { return Date.now() - statSync(liveTranscriptPath(sessionId, PROJECT_DIR)).mtimeMs; } catch { return Infinity; }
 }
 
@@ -429,6 +457,7 @@ function ringBell(lane, sessionId, source, midday) {
   // the orphan fold as its floor.
   const ritual = midday ? middayNote(lane, sessionId, midday) : ritualNote(lane, sessionId);
   if (providerOf(CFG.lanes, lane) === 'codex') return ringCodexBell(lane, sessionId, ritual, source, midday);
+  if (providerOf(CFG.lanes, lane) === 'hermes') return ringHermesBell(lane, sessionId, ritual, source, midday);
   try {
     const spool = join(CFG.paths.spool, lane);
     mkdirSync(spool, { recursive: true });
@@ -480,6 +509,33 @@ function ringCodexBell(lane, sessionId, ritual, source, midday) {
   } else {
     log(`bell queue FAILED for ${lane} (codex session ${sid8}…): exit ${r.status}${r.error ? ` (${r.error})` : ''}${r.stderr ? `; ${r.stderr}` : ''}`);
     emitEvent('bell-failed', { lane, error: r.error ?? `codex queue exit ${r.status}`, alarm: true });
+  }
+}
+
+// A hermes lane's bell (leg 3): a note in the lane's HERMES_HOME/nightwatch-spool, which the lane's nightwatch-bell
+// plugin injects into the session through its gateway (probe P4). Only while that gateway is live (Ra, 11/23: never
+// to a session nobody runs, and never by starting one): a note with no gateway to read it would ring a later session.
+function ringHermesBell(lane, sessionId, ritual, source, midday) {
+  const sid8 = sessionId.slice(0, 8);
+  const home = hermesHomeOf(lane);
+  const plan = hermesBellPlan({ hermesHome: home, gateway: hermesGateway(home) });
+  if (plan.act === 'skip') {
+    log(`no bell for ${lane}: hermes session ${sid8}… has no live gateway — a note would wait for a later session; the orphan floor holds while its row can be read`);
+    emitEvent('bell-unheard', { lane, session: sessionId, reason: plan.why });
+    return;
+  }
+  if (plan.act === 'fail') {
+    log(`bell FAILED for ${lane}: a hermes lane with no hermesHome in the config — nowhere to drop it`);
+    emitEvent('bell-failed', { lane, error: plan.why, alarm: true });
+    return;
+  }
+  try {
+    dropBellNote({ hermesHome: home, text: ritual });
+    log(`rang the sleep-bell for ${lane} (hermes session ${sid8}…) — note dropped for its gateway`);
+    emitEvent('bell-rung', { lane, session: sessionId, ...(source ? { source } : {}), ...(midday ? { midday: midday.tier } : {}) });
+  } catch (e) {
+    log(`bell FAILED for ${lane} (hermes session ${sid8}…): ${e.message}`);
+    emitEvent('bell-failed', { lane, error: e.message, alarm: true });
   }
 }
 
@@ -537,7 +593,13 @@ const io = {
   ringBell,
   quietMs: transcriptQuietMs,
   // a codex session whose quiet can't be read (no rollout under its CODEX_HOME, or no codexHome): it reads never quiet
-  quietUnknown: (sessionId) => { const cx = codexOf(sessionId); return !!cx && (!cx.home || codexQuietMs(cx.home, sessionId) === null); },
+  quietUnknown: (sessionId) => {
+    const cx = codexOf(sessionId);
+    if (cx) return !cx.home || codexQuietMs(cx.home, sessionId) === null;
+    const hx = hermesOf(sessionId);
+    return !!hx && (!hx.home || hermesQuietMs(hx.home, sessionId) === null);
+  },
+  quietUnknownWhat,
   nextWakeMtime: (lane) => {
     const nw = join(WAKECYCLE, `next-wake.${lane}.json`);
     return existsSync(nw) ? statSync(nw).mtimeMs : 0;
@@ -545,7 +607,7 @@ const io = {
   closePid: (pid) => process.kill(pid, 'SIGTERM'),
   cannotAnswer: (sessionId) => sessionCannotAnswer(sessionId),
   lastEntryIsApiError: (sessionId) => {
-    if (codexOf(sessionId)) return false;   // a Claude Code transcript's marker; a codex rollout has none
+    if (codexOf(sessionId) || hermesOf(sessionId)) return false;   // a Claude Code transcript's marker; codex and hermes have none
     try {
       const lines = readFileSync(liveTranscriptPath(sessionId, PROJECT_DIR), 'utf8')
         .split('\n').filter((l) => l.trim());
@@ -784,7 +846,7 @@ function tickWith(io) {
         const old = io.liveSessions().find((x) => x.sessionId === laneState.refreshFrom);
         if (old && laneState.quietUnknownRefresh !== old.sessionId && io.quietUnknown?.(old.sessionId)) {
           // its quiet can't be read, so this close never comes and the lane never refreshes: say so, once
-          io.log(`QUIET UNKNOWN: ${lane} codex session ${old.sessionId.slice(0, 8)}… has no readable rollout (or its lane no codexHome) — the refresh can't close it; close it by hand`);
+          io.log(`QUIET UNKNOWN: ${lane} ${io.quietUnknownWhat?.(old.sessionId) ?? `codex session ${old.sessionId.slice(0, 8)}… has no readable rollout (or its lane no codexHome)`} — the refresh can't close it; close it by hand`);
           io.emit('quiet-unknown', { lane, session: old.sessionId, refresh: true, alarm: true });
           laneState.quietUnknownRefresh = old.sessionId;
           io.saveState(st);
@@ -836,7 +898,7 @@ function tickWith(io) {
       if (laneState.belledAt && laneState.belledSession && now - laneState.belledAt <= WINDOW_GAP_MS
           && now - laneState.belledAt >= ORPHAN_GRACE && (laneState.quietUnknownAt ?? 0) < laneState.belledAt
           && io.quietUnknown?.(laneState.belledSession)) {
-        io.log(`QUIET UNKNOWN: ${lane} codex session ${laneState.belledSession.slice(0, 8)}… has no readable rollout (or its lane no codexHome) — it can't read quiet, so the nightshift won't close or orphan-fold it; fold it by hand`);
+        io.log(`QUIET UNKNOWN: ${lane} ${io.quietUnknownWhat?.(laneState.belledSession) ?? `codex session ${laneState.belledSession.slice(0, 8)}… has no readable rollout (or its lane no codexHome)`} — it can't read quiet, so the nightshift won't close or orphan-fold it; fold it by hand`);
         io.emit('quiet-unknown', { lane, session: laneState.belledSession, alarm: true });
         laneState.quietUnknownAt = now;
         io.saveState(st);
