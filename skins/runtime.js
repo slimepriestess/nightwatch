@@ -760,13 +760,19 @@
     } else if (t.matches('.nw-add [data-field="provider"]')) {
       // Runs on (codex lane leg 6): each runtime has its own models, and a codex agent starts fresh (lane-add
       // refuses adopting into codex), so "an existing Claude Code session" is set back and disabled.
-      const slot = t.closest('.nw-add'), codex = t.value === 'codex';
-      const mc = $('[data-part="model-claude"]', slot), mx = $('[data-part="model-codex"]', slot);
-      if (mc) mc.hidden = codex;
-      if (mx) mx.hidden = !codex;
+      // A hermes agent (hermes lane leg 4): an OpenRouter model id, the telemetry question, and a fold target that may be
+      // left blank for the machinery to take from the model's window (the confirm says what it chose and why).
+      const slot = t.closest('.nw-add'), codex = t.value === 'codex', hermes = t.value === 'hermes';
+      const show = { 'model-claude': !codex && !hermes, 'model-codex': codex, 'model-hermes': hermes, 'hermes-telemetry': hermes };
+      for (const [part, on] of Object.entries(show)) { const el = $(`[data-part="${part}"]`, slot); if (el) el.hidden = !on; }
       const first = field(slot, 'first'), adoptOpt = first && $('option[value="adopt"]', first);
-      if (adoptOpt) adoptOpt.disabled = codex;
-      if (codex && first && first.value === 'adopt') { first.value = 'fresh'; const row = $('[data-part="adopt"]', slot); if (row) row.hidden = true; }
+      if (adoptOpt) adoptOpt.disabled = codex || hermes;
+      if ((codex || hermes) && first && first.value === 'adopt') { first.value = 'fresh'; const row = $('[data-part="adopt"]', slot); if (row) row.hidden = true; }
+      const tk = field(slot, 'targetK');
+      if (tk) {
+        if (hermes) { if (tk.value === '250') tk.value = ''; tk.placeholder = 'from the model'; }
+        else { if (tk.value === '') tk.value = '250'; tk.placeholder = ''; }
+      }
     } else if (t.matches('.nw-add [data-field="first"]')) {
       const slot = t.closest('.nw-add'), row = $('[data-part="adopt"]', slot);
       if (row) row.hidden = t.value !== 'adopt';
@@ -826,8 +832,9 @@
     if (!/^[a-z][a-z0-9-]{0,23}$/.test(id)) throw new Error('Agent names are lowercase letters, numbers and dashes, starting with a letter (for example "scout").');
     const taken = $$('.nw-app > .nw-lanes .nw-lane[data-lane]').map((l) => l.dataset.lane);
     if (taken.includes(id)) throw new Error(`There's already an agent called "${id}".`);
-    const k = targetOk(slot);
-    if (k === null) throw new Error('The fold target must be a whole number of k between 10 and 2000.');
+    const hermes = val(slot, 'provider') === 'hermes';
+    const k = hermes && val(slot, 'targetK') === '' ? 'auto' : targetOk(slot);
+    if (k === null) throw new Error(`The fold target must be a whole number of k between 10 and 2000${hermes ? ', or blank to take it from the model' : ''}.`);
     const inherit = field(slot, 'inherit')?.checked ?? true;
     const sleep = val(slot, 'sleep'), wake = val(slot, 'wake');
     if (!inherit && !(TIME.test(sleep) && TIME.test(wake))) throw new Error('Sleep and wake need times like 02:00.');
@@ -835,10 +842,14 @@
     const adopt = val(slot, 'first') === 'adopt';
     const sessionId = val(slot, 'session');
     if (codex && adopt) throw new Error('A Codex agent starts from a fresh session.');
+    if (hermes && adopt) throw new Error('A Hermes agent starts from its own first session.');
+    if (hermes && !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$/.test(val(slot, 'hermesModel'))) throw new Error('The Hermes model must be an OpenRouter model id, like deepseek/deepseek-v4.1-flash-1017.');
     if (adopt && !sessionId) throw new Error('Pick the running session to adopt, or start from a fresh session.');
     return { op: 'lane-add', lane: {
-      id, ...(codex ? { provider: 'codex', model: val(slot, 'codexModel') } : { model: val(slot, 'model') }),
-      targetTokens: k * 1000, armed: field(slot, 'armed')?.checked ?? true,
+      id, ...(codex ? { provider: 'codex', model: val(slot, 'codexModel') }
+        : hermes ? { provider: 'hermes', model: val(slot, 'hermesModel'), telemetry: field(slot, 'hermesTelemetry')?.checked === true }
+        : { model: val(slot, 'model') }),
+      ...(k === 'auto' ? {} : { targetTokens: k * 1000 }), armed: field(slot, 'armed')?.checked ?? true,
       schedule: inherit ? null : { sleep, wake },
       firstSession: adopt ? { kind: 'adopt', sessionId } : { kind: 'fresh' } } };
   }
