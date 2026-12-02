@@ -14,7 +14,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 
-export const expandHome = (p) => String(p).replace(/^~(?=\/)/, homedir());
+/** A configured path with a leading `~/` as the person's home; anything else (a missing value included) as written.
+ *  The one helper for every provider's paths (hermeslane.mjs re-exports it). */
+export const expandHome = (p) => (typeof p === 'string' ? p.replace(/^~(?=\/)/, homedir()) : p);
 
 /** The rollout for a session id under <codexHome>/sessions (sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl), newest
  *  name first; a compressed one (.jsonl.zst) is returned as found. null when there is none. */
