@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -227,6 +227,24 @@ try {
     assert.equal(alive(notGw.pid), true);
     assert.equal(alive(hermesWindow(row, 'local-' + '12'.repeat(32)).pid), true, 'the other session\'s window still runs');
     assert.ok(r.notes.length >= 2, 'each thing not stopped is said: ' + JSON.stringify(r.notes));
+  });
+  await check('a wake.sh child shaped like a gateway is never taken for the window, even naming the session (plant C3)', async () => {
+    const row = { lane: 'lark', pid: 4242, provider: 'hermes', at: '2026-12-01T00:00:00Z' };
+    const cmds = { 4242: 'sh /x/wake.sh lark', 5000: `/x/python -m hermes_cli.main gateway run --resume ${SID}` };
+    const deps = { alive: () => true, startedMs: () => Date.parse(row.at), childrenOf: () => [5000], commandOf: (p) => cmds[p] ?? '' };
+    assert.equal(hermesWindow(row, SID, deps), null);
+  });
+  await check('ending a live session: SIGTERM its pid, or for a hermes session the window and gateway; nothing stopped is an error', () => {
+    const killed = [], closed = [];
+    const deps = { kill: (p) => killed.push(p), closeHermesSession: (s) => { closed.push(s.sessionId); return s.r; } };
+    endSession(11, { provider: 'claude-code', sessionId: 'a' }, deps);
+    endSession(12, null, deps);
+    assert.deepEqual(killed, [11, 12], 'a claude or unknown session: its pid');
+    endSession(13, { provider: 'hermes', sessionId: 'h1', r: { window: { pid: 9 }, gateway: 13, notes: [] } }, deps);
+    endSession(14, { provider: 'hermes', sessionId: 'h2', r: { window: null, gateway: 14, notes: ['no window'] } }, deps);
+    assert.deepEqual(closed, ['h1', 'h2']);
+    assert.deepEqual(killed, [11, 12], 'a hermes session\'s pid is never SIGTERMed bare: hermesClose identifies it');
+    assert.throws(() => endSession(15, { provider: 'hermes', sessionId: 'h3', r: { window: null, gateway: null, notes: ['not a gateway now', 'no window'] } }, deps), /not a gateway now; no window/);
   });
   await check('live hermes sessions carry their registry row, so a close can find the window', async () => {
     const home = scratch('rowcarry'); const wc = scratch('rowcarry-wc');

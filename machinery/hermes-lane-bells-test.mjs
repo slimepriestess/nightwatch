@@ -36,14 +36,14 @@ function envOf(root, cfgFile) {
   return e;
 }
 /** A scratch hub with one hermes lane, lark. `quietMs`: the session row's age of last activity (null: no row). */
-async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null, window = false } = {}) {
+async function hub({ hermesHome = true, plugin = true, live = true, quietMs = 0, state = null, nextWakeAgeMs = null, armed = true, graceMs = 0, claudeTranscript = null, window = false, daytime = false } = {}) {
   const root = scratch('hub');
   for (const d of ['wakecycle', 'ladder', 'projects', 'hermes-home', 'spool']) mkdirSync(join(root, d), { recursive: true });
   const home = join(root, 'hermes-home');
   if (plugin) { mkdirSync(join(home, 'plugins', 'nightwatch-bell'), { recursive: true }); writeFileSync(join(home, 'plugins', 'nightwatch-bell', '__init__.py'), ''); }
   const cfg = {
     weftRoot: root, defaultLane: 'lark', timezone: 'UTC',
-    schedule: { sleep: hm(-60), wake: hm(240), quietMs: 60_000, orphanQuietMs: 60_000, orphanGraceMs: graceMs },
+    schedule: { sleep: hm(daytime ? 120 : -60), wake: hm(240), quietMs: 60_000, orphanQuietMs: 60_000, orphanGraceMs: graceMs },
     lanes: { lark: { targetTokens: 128000, provider: 'hermes', ...(hermesHome ? { hermesHome: home, hermesBin: '/nowhere/hermes' } : {}) } },
     notify: { macos: false },
     paths: { workdir: root, transcripts: join(root, 'projects'), spool: join(root, 'spool') },
@@ -166,6 +166,12 @@ try {
     const h = await hub({ quietMs: 30 * 60_000, state: { belledAt: T - 5 * 60_000, belledSession: SID }, nextWakeAgeMs: 60_000 });
     const r = nightshift(h, '--preflight');
     assert.match(r.stdout, /WOULD find no hermes window to end for local-cd… \(the row's pid 999999 is not a running wake\.sh/, decisions(r));
+  });
+  await check('the refresh close ends the window too (the old session after a fold, quiet)', async () => {
+    const h = await hub({ quietMs: 30 * 60_000, state: { refreshWake: true, refreshFrom: SID }, nextWakeAgeMs: 60_000, window: true, daytime: true });
+    const r = nightshift(h, '--preflight');
+    assert.match(r.stdout, /closing lark panel for refresh/, decisions(r));
+    assert.match(r.stdout, new RegExp(`WOULD end hermes window pid ${h.winPid} `), decisions(r));
   });
   await check('the orphan floor ends the window too before it folds', async () => {
     const h = await hub({ quietMs: 30 * 60_000, state: { belledAt: T - 30 * 60_000, belledSession: SID }, nextWakeAgeMs: 2 * 3600_000, window: true });
