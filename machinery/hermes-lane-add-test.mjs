@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+// Add agent for a hermes lane (hermes lane leg 4): nightwatch.mjs lane-add with lane.provider "hermes" on a scratch hub,
+// activation off (no Terminal window), against a fake `hermes` that answers `config get` from the config.yaml it was
+// given (so a ruling missing from the config reads back wrong, as real Hermes's default would) and `sessions import`
+// as Hermes prints it. The real Hermes ran the same steps in the probe sandbox (RAN 12/02). Nothing here touches a real
+// hub or a real HERMES_HOME, and no model is called.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hermesConfigYaml, parseImportedId, seedTranscript, foldTargetFor, modelWindow, HERMES_RULINGS } from './hermescreate.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+let pass = 0, fail = 0;
+const check = async (name, fn) => { try { await fn(); pass++; console.log(`  ✓ ${name}`); } catch (e) { fail++; console.log(`  ✗ ${name}\n    ${e.message}`); } };
+const scratch = mkdtempSync(join(tmpdir(), 'nw-hermes-add-'));
+const spec = (o) => { const p = join(scratch, `${Math.random().toString(36).slice(2)}.json`); writeFileSync(p, JSON.stringify(o)); return p; };
+const env = (cfg) => { const e = { ...process.env, WEFT_NW_NO_ACTIVATE: '1' }; delete e.WEFT_CONFIG; delete e.NIGHTWATCH_CONFIG; if (cfg) e.WEFT_CONFIG = cfg; return e; };
+const nw = (verb, specPath, cfg) => execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), verb, specPath], { encoding: 'utf8', env: env(cfg) });
+const dies = (verb, specPath, cfg) => { try { nw(verb, specPath, cfg); return null; } catch (e) { return String(e.stderr ?? ''); } };
+
+// the fake hermes: `config get a.b.c` walks $HERMES_HOME/config.yaml's indentation (enough for the file Add agent
+// writes); `sessions import --from claude <file>` logs and prints Hermes's line; everything is logged
+const fake = join(scratch, 'fake-hermes');
+writeFileSync(fake, `#!/bin/sh
+printf '%s\\n' "$*" >> "$HERMES_HOME/fakehermes.log"
+if [ "$1 $2" = "config get" ]; then
+  [ -f "$HERMES_HOME/.misread" ] && [ "$3" = "compression.enabled" ] && { echo true; exit 0; }
+  exec python3 -I -c 'import sys
+path = sys.argv[1].split("."); stack = []; out = ""
+for line in open(sys.argv[2]):
+    if not line.strip() or line.lstrip().startswith("#") or line.lstrip().startswith("-"): continue
+    ind = (len(line) - len(line.lstrip())) // 2; k, _, v = line.strip().partition(":")
+    stack = stack[:ind] + [k]
+    if stack == path: out = v.strip().strip("\\"")
+print(out)' "$3" "$HERMES_HOME/config.yaml"
+fi
+if [ "$1 $2" = "sessions import" ]; then [ -f "$HERMES_HOME/.importfail" ] && { echo "boom" >&2; exit 1; }; echo "✓ Imported Claude Code session as 20261202_120000_ab12cd"; echo "  Continue it with:  hermes --resume 20261202_120000_ab12cd"; fi
+exit 0
+`);
+chmodSync(fake, 0o755);
+
+try {
+  const hub = join(scratch, 'hub');
+  const cfgPath = join(hub, 'nightwatch.config.json');
+  nw('apply', spec({ op: 'init', hub, lane: { id: 'alpha', model: 'claude-fable-5', firstSession: { kind: 'fresh' } }, persona: { about: 'a scratch persona for the hermes lane-add test', person: 'Tester' } }));
+  const cfg = () => JSON.parse(readFileSync(cfgPath, 'utf8'));
+  const lark = { op: 'lane-add', lane: { id: 'lark', model: 'deepseek/deepseek-v4.1-flash-1017', provider: 'hermes', hermesBin: fake, telemetry: false, targetTokens: 100000, firstSession: { kind: 'fresh' } } };
+
+  await check('the plan names the hermes home, the config check, the first session made by import, and a Hermes first wake that leaves the key to the person', () => {
+    const steps = JSON.parse(nw('plan', spec(lark), cfgPath)).steps;
+    const say = steps.map((s) => `${s.verb} ${s.what}`);
+    for (const want of ["Make the agent's own Hermes home", 'Check that Hermes reads the config', 'Make their first session']) assert.ok(say.includes(want), say.join(' | '));
+    const open = steps.find((s) => s.verb === 'Open');
+    assert.match(open.what, /running Hermes \(deepseek\/deepseek-v4\.1-flash-1017\)/);
+    assert.match(open.detail, /OpenRouter key .*the key is yours/);
+    const claim = say.findIndex((x) => x.startsWith('Add agent'));
+    for (const want of ["Make the agent's own Hermes home", 'Check that Hermes reads the config', 'Make their first session']) assert.ok(say.indexOf(want) < claim, `${want} before the claim`);
+    assert.match(steps.find((s) => s.what === "the agent's own Hermes home").detail, /telemetry off, as answered/);
+    assert.equal(cfg().lanes.lark, undefined, 'plan writes nothing');
+  });
+
+  nw('apply', spec(lark), cfgPath);
+  const home = join(hub, 'hermes', 'lark');
+  await check('apply claims a hermes lane with its own home and the hermes it runs, named in the config', () => {
+    const l = cfg().lanes.lark;
+    assert.deepEqual([l.provider, l.hermesHome, l.hermesBin, l.model, l.targetTokens], ['hermes', home, fake, 'deepseek/deepseek-v4.1-flash-1017', 100000]);
+  });
+  await check('the home is private and holds the rulings, the telemetry answer and the bell plugin, enabled with injection', () => {
+    assert.equal(statSync(home).mode & 0o777, 0o700);
+    assert.equal(readFileSync(join(home, 'config.yaml'), 'utf8'), hermesConfigYaml({ model: 'deepseek/deepseek-v4.1-flash-1017', telemetry: false }));
+    assert.match(readFileSync(join(home, 'config.yaml'), 'utf8'), /shared_metrics:\n {4}enabled: false\n {4}send: false/);
+    assert.equal(readFileSync(join(home, 'plugins', 'nightwatch-bell', '__init__.py'), 'utf8'), readFileSync(join(HERE, 'providers', 'hermes-plugin', 'nightwatch-bell', '__init__.py'), 'utf8'));
+  });
+  await check('Hermes was asked to read every ruling back, and the first session was imported from the seed', () => {
+    const log = readFileSync(join(home, 'fakehermes.log'), 'utf8');
+    for (const [k] of HERMES_RULINGS) assert.ok(log.includes(`config get ${k}`), k);
+    assert.match(log, new RegExp(`sessions import --from claude ${join(home, 'nightwatch-first-session.jsonl')}\ngateway stop`), 'and the gateway the import started is stopped (RAN 12/02: `sessions import` starts one; it would idle 10 min)');
+  });
+  await check('the receipt names that first session, so the first wake is a resume (created, not firstWake)', () => {
+    const r = JSON.parse(readFileSync(join(hub, 'wakecycle', 'next-wake.lark.json'), 'utf8'));
+    assert.deepEqual([r.lane, r.sessionId, r.created, r.firstWake], ['lark', '20261202_120000_ab12cd', true, undefined]);
+  });
+
+  await check('a ruling Hermes reads back wrong stops Add agent before the claim: no lane, no receipt, no session made', () => {
+    const h3 = join(scratch, 'h3'); mkdirSync(h3, { recursive: true }); writeFileSync(join(h3, '.misread'), '');
+    const err = dies('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'misread', hermesHome: h3 } }), cfgPath);
+    assert.match(err ?? '', /Hermes reads compression\.enabled as true, not false/);
+    assert.equal(cfg().lanes.misread, undefined);
+    assert.ok(!existsSync(join(hub, 'wakecycle', 'next-wake.misread.json')));
+    assert.doesNotMatch(readFileSync(join(h3, 'fakehermes.log'), 'utf8'), /sessions import/, 'checked before the session is made');
+  });
+  await check('a home already holding another config is refused before the claim: nothing changed, no lane', () => {
+    const busy = join(scratch, 'busy');
+    mkdirSync(busy, { recursive: true }); writeFileSync(join(busy, 'config.yaml'), 'compression:\n  enabled: true\n');
+    const err = dies('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'busy', hermesHome: busy } }), cfgPath);
+    assert.match(err ?? '', /already there with another config/);
+    assert.equal(cfg().lanes.busy, undefined);
+    assert.ok(!existsSync(join(hub, 'wakecycle', 'next-wake.busy.json')));
+  });
+  await check('an import that fails stops Add agent before the claim', () => {
+    const h2 = join(scratch, 'h2'); mkdirSync(h2, { recursive: true }); writeFileSync(join(h2, '.importfail'), '');
+    const err = dies('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'wren', hermesHome: h2 } }), cfgPath);
+    assert.match(err ?? '', /hermes sessions import failed: boom/);
+    assert.equal(cfg().lanes.wren, undefined);
+  });
+  await check('refused up front: no telemetry answer, no fold target, a bad model id, adopting, or a hermes persona at init', () => {
+    const { telemetry, ...noTel } = lark.lane;
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /telemetry must be true or false/);
+    const { targetTokens, ...noTarget } = lark.lane;
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTarget, id: 'a2' } }), cfgPath) ?? '', /needs targetTokens/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a3', model: 'not a model id' } }), cfgPath) ?? '', /OpenRouter model id/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a4', firstSession: { kind: 'adopt', sessionId: 'x' } } }), cfgPath) ?? '', /starts from its own first session/);
+    assert.match(dies('plan', spec({ op: 'init', hub: join(scratch, 'hub2'), lane: { ...lark.lane, id: 'main' }, persona: { about: 'x', person: 'y' } })) ?? '', /added to a hub that exists/);
+  });
+
+  await check('the config template carries every ruling wake.sh checks, and telemetry as answered', () => {
+    const y = hermesConfigYaml({ model: 'a/b', telemetry: true });
+    assert.match(y, /adopt_external_logins: false/); assert.match(y, /guest: false/); assert.match(y, /compression:\n {2}enabled: false/);
+    assert.match(y, /curator:\n {2}enabled: false/); assert.match(y, /background_review:\n {4}enabled: false/); assert.match(y, /provider: openrouter/);
+    assert.match(y, /shared_metrics:\n {4}enabled: true\n {4}send: true/);
+    assert.match(y, /allow_gateway_injection: true/);
+    assert.throws(() => hermesConfigYaml({ model: 'a/b' }), /telemetry/);
+  });
+  await check('the seed is two Claude Code lines that pretend nothing; the import\'s id is read from Hermes\'s own line', () => {
+    const lines = seedTranscript({ lane: 'lark' }).trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual(lines.map((l) => l.type), ['user', 'assistant']);
+    assert.match(lines[0].message.content, /Nothing has happened yet/);
+    assert.equal(parseImportedId('✓ Imported Claude Code session as 20261202_112847_bf73ab\n  Continue it with: …'), '20261202_112847_bf73ab');
+    assert.equal(parseImportedId('nothing imported'), null);
+    assert.equal(parseImportedId('Imported Claude Code session as $(rm -rf ~)'), null, 'a strange id is refused');
+  });
+  await check('the fold target from the model window: half, at most 250k; the window read from OpenRouter\'s list', async () => {
+    assert.equal(foldTargetFor(1_000_000), 250_000); assert.equal(foldTargetFor(128_000), 64_000); assert.equal(foldTargetFor(null), 32_000);
+    const fetchJson = async () => ({ data: [{ id: 'x/y', context_length: 163840 }] });
+    assert.equal(await modelWindow('x/y', { fetchJson }), 163840);
+    assert.equal(await modelWindow('nope', { fetchJson }), null);
+    assert.equal(await modelWindow('x/y', { fetchJson: async () => { throw new Error('offline'); } }), null);
+  });
+} finally {
+  rmSync(scratch, { recursive: true, force: true });
+}
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

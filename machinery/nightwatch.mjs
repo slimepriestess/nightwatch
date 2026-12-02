@@ -34,6 +34,7 @@ import { DEFAULT_WAKE_PROMPT, wakePromptProblem } from './versioncheck.mjs';
 import { configEnv, machineZone } from './config.mjs';
 import { applyRetention, stepFor, survey } from './retention.mjs';
 import { appServerRpc, codexBinFor, laneHooksJson, trustLaneHook } from './codexlane.mjs';
+import { HERMES_RULINGS, hermesConfigYaml, modelIdProblem, parseImportedId, seedTranscript } from './hermescreate.mjs';
 
 const WC = dirname(fileURLToPath(import.meta.url));
 const HOME = homedir();
@@ -103,7 +104,17 @@ function loadSpec(path) {
   const fs = lane.firstSession ?? { kind: 'fresh' };
   if (fs.kind !== 'fresh' && fs.kind !== 'adopt') die('firstSession.kind must be "fresh" or "adopt".');
   // A codex lane (codex lane leg 6): the runtime is the person's choice; its CODEX_HOME is its own.
-  if (lane.provider !== undefined && lane.provider !== 'claude-code' && lane.provider !== 'codex') die('lane.provider must be "claude-code" or "codex".');
+  if (lane.provider !== undefined && !['claude-code', 'codex', 'hermes'].includes(lane.provider)) die('lane.provider must be "claude-code", "codex" or "hermes".');
+  // A hermes lane (hermes lane leg 4): its own HERMES_HOME, Ra's rulings written into its config, and a first session
+  // made by import (no model turn), so its first wake is a resume like every later one.
+  if (lane.provider === 'hermes') {
+    if (spec.op !== 'lane-add') die('A hermes agent is added to a hub that exists (Add agent), not created with it.');
+    if (fs.kind === 'adopt') die('Adopting a running session is for Claude Code agents; a hermes agent starts from its own first session.');
+    if (modelIdProblem(lane.model)) die(`lane.model must be ${modelIdProblem(lane.model)}.`);
+    if (lane.targetTokens === undefined) die('A hermes agent needs targetTokens: half its model\'s window at most (Add agent fills it from OpenRouter\'s model list).');
+    if (typeof lane.telemetry !== 'boolean') die('lane.telemetry must be true or false: Hermes asks whether to share anonymous usage metrics, and the answer is the person\'s.');
+    for (const k of ['hermesHome', 'hermesBin']) if (lane[k] !== undefined && (typeof lane[k] !== 'string' || !lane[k].trim())) die(`lane.${k} must be a path.`);
+  }
   if (lane.provider === 'codex') {
     if (spec.op !== 'lane-add') die('A codex agent is added to a hub that exists (Add agent), not created with it.');
     if (fs.kind === 'adopt') die('Adopting a running session is for Claude Code agents; a codex agent starts fresh.');
@@ -365,6 +376,10 @@ function laneAddSteps(spec) {
   // A codex agent gets its own CODEX_HOME (its rollouts, its login, its hook), named in the config as given.
   const codex = lane.provider === 'codex' ? { homeAsGiven: lane.codexHome ?? join(hub, 'codex', lane.id) } : null;
   if (codex) codex.home = expand(codex.homeAsGiven);
+  // A hermes agent gets its own HERMES_HOME (its sessions, its key, its config and the bell plugin), and runs the
+  // hermes the spec or the hub names (paths.hermesBin), else the one beside node, else PATH's.
+  const hermes = lane.provider === 'hermes' ? { homeAsGiven: lane.hermesHome ?? join(hub, 'hermes', lane.id), bin: hermesBinFor(lane.hermesBin ?? cfg.paths?.hermesBin) } : null;
+  if (hermes) hermes.home = expand(hermes.homeAsGiven);
   // Order (opus's read, 6a): the first-session artifact is written first
   // (inert without a config entry), the checkpoint section second
   // (idempotent: skipped when present, so a retry never duplicates it),
@@ -373,7 +388,7 @@ function laneAddSteps(spec) {
   const claimStep = {
     verb: 'Add', what: `agent "${lane.id}" to ${ctx.name ?? 'the persona'}`, detail: `${lane.model}, ${spec.lane.schedule ? 'their own schedule' : 'the global schedule'}, ${Math.round(target / 1000)}k${lane.armed === false ? ', not armed' : ''}, ${lane.wakePrompt === null ? 'no wake prompt' : lane.wakePrompt ? 'their own wake prompt' : 'the default wake prompt'}`,
     run() {
-      cfg.lanes[lane.id] = { targetTokens: target, model: lane.model, ...(codex ? { provider: 'codex', codexHome: codex.homeAsGiven } : {}), ...wakePromptField(lane), ...(spec.lane.schedule ? { schedule: spec.lane.schedule } : {}) };
+      cfg.lanes[lane.id] = { targetTokens: target, model: lane.model, ...(codex ? { provider: 'codex', codexHome: codex.homeAsGiven } : {}), ...(hermes ? { provider: 'hermes', hermesHome: hermes.homeAsGiven, hermesBin: hermes.bin } : {}), ...wakePromptField(lane), ...(spec.lane.schedule ? { schedule: spec.lane.schedule } : {}) };
       writeFileSync(cfgPath + '.tmp', JSON.stringify(cfg, null, 2) + '\n');
       renameSync(cfgPath + '.tmp', cfgPath);
       if (lane.armed !== false) {
@@ -396,12 +411,13 @@ function laneAddSteps(spec) {
   };
   const wcRel = cfg.paths?.wakecycle ?? 'wakecycle'; // relative = against the hub, absolute stands (config doctrine)
   const hubWc = wcRel.startsWith('/') ? wcRel : join(hub, wcRel);
-  const fs = firstSessionStep(spec, hub, ctx, noActivate, cpPath, hubWc);
+  const fs = firstSessionStep(spec, hub, ctx, noActivate, cpPath, hubWc, hermes);
   // Checkpoint (idempotent) → first-session artifact (inert) → config (the
   // claim) → launch. A failure before the claim leaves nothing a retry
   // trips on; after it, the receipt exists and Wake retries the launch.
   steps.push(cpStep);
   if (codex) steps.push(...codexHomeSteps(codex.home, cfg, noActivate));
+  if (hermes) steps.push(...hermesHomeSteps(hermes, lane));
   if (fs.prep) steps.push(fs.prep);
   steps.push(claimStep);
   if (fs.launch) steps.push(fs.launch);
@@ -436,7 +452,61 @@ function codexHomeSteps(home, cfg, noActivate) {
   ];
 }
 
-function firstSessionStep(spec, hub, ctx, noActivate, cpPath, laneWc) {
+const hermesBinFor = (configured) => {
+  if (configured && existsSync(expand(configured))) return expand(configured);
+  const beside = join(dirname(process.execPath), 'hermes');
+  return existsSync(beside) ? beside : 'hermes';
+};
+const hermesRun = (h, args) => execFileSync(h.bin, args, { env: { ...process.env, HERMES_HOME: h.home }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
+
+// Leg 4: a hermes agent's home, before the claim (inert without a config entry). Its config holds Ra's rulings and the
+// person's telemetry answer; the nightwatch-bell plugin is installed and enabled with gateway injection (how a bell
+// reaches the session); Hermes itself is asked to read each ruling back, as wake.sh does at every wake; and its first
+// session is made by import, with no model turn, so the first wake resumes it. The OpenRouter key is never ours: the
+// person sets it in the first wake's window.
+function hermesHomeSteps(h, lane) {
+  const yaml = hermesConfigYaml({ model: lane.model, telemetry: lane.telemetry });
+  return [
+    {
+      verb: 'Make', what: "the agent's own Hermes home", detail: `${h.home}: their sessions, their key, a config holding Ra's rulings (telemetry ${lane.telemetry ? 'on' : 'off'}, as answered), and the bell plugin`,
+      run() {
+        const file = join(h.home, 'config.yaml');
+        if (existsSync(file) && readFileSync(file, 'utf8') !== yaml) throw new Error(`${file} is already there with another config; nothing was changed`);
+        mkdirSync(h.home, { recursive: true, mode: 0o700 });
+        writeFileSync(file, yaml);
+        const plugin = join(h.home, 'plugins', 'nightwatch-bell');
+        rmSync(plugin, { recursive: true, force: true });
+        cpSync(join(WC, 'providers', 'hermes-plugin', 'nightwatch-bell'), plugin, { recursive: true });
+      },
+    },
+    {
+      verb: 'Check', what: 'that Hermes reads the config', detail: `asks ${h.bin} for each ruling (${HERMES_RULINGS.map(([k]) => k).join(', ')}); no model is called`,
+      run() {
+        for (const [key, want] of HERMES_RULINGS) {
+          let got = '';
+          try { got = hermesRun(h, ['config', 'get', key]).trim().split('\n').at(-1).trim(); } catch (e) { throw new Error(`${h.bin} config get ${key} failed: ${String(e.stderr || e.message).trim().split('\n')[0]}`); }
+          if (got !== want) throw new Error(`Hermes reads ${key} as ${got || '<nothing>'}, not ${want}: the config isn't being read; nothing was claimed`);
+        }
+      },
+    },
+    {
+      verb: 'Make', what: 'their first session', detail: 'imported into Hermes from a two-line seed (nothing said yet), so the first wake resumes it; no model is called',
+      run() {
+        const seed = join(h.home, 'nightwatch-first-session.jsonl');
+        writeFileSync(seed, seedTranscript({ lane: lane.id }));
+        let out = '';
+        try { out = hermesRun(h, ['sessions', 'import', '--from', 'claude', seed]); } catch (e) { throw new Error(`hermes sessions import failed: ${String(e.stderr || e.stdout || e.message).trim().split('\n')[0]}`); }
+        const id = parseImportedId(out);
+        if (!id) throw new Error(`hermes sessions import named no session (${out.trim().split('\n')[0] || 'no output'})`);
+        h.firstSession = id;
+        // `sessions import` starts a gateway (RAN 12/02); stop it, so nothing of this agent runs before its first wake
+        try { hermesRun(h, ['gateway', 'stop']); } catch {}
+      },
+    },
+  ];
+}
+
+function firstSessionStep(spec, hub, ctx, noActivate, cpPath, laneWc, hermes = null) {
   const fs = spec.lane.firstSession ?? { kind: 'fresh' };
   // Receipts and registry entries belong to the TARGET hub's wakecycle,
   // never this script's own folder (the bench caught exactly that spill).
@@ -456,7 +526,15 @@ function firstSessionStep(spec, hub, ctx, noActivate, cpPath, laneWc) {
     };
     return { prep, launch: null };
   }
-  const prep = {
+  const prep = hermes ? {
+    // A hermes agent's first session exists already (imported above): the receipt names it, so the first wake is a
+    // resume. created: true still marks a creation's receipt; firstWake would make wake.sh refuse (no id to register).
+    verb: 'Write', what: `the first-wake note's receipt`, detail: `next-wake.${spec.lane.id}.json: their first session, made just now`,
+    run() {
+      if (!hermes.firstSession) throw new Error('no first session was made');
+      writeFileSync(join(wcDir, `next-wake.${spec.lane.id}.json`), JSON.stringify({ created: true, lane: spec.lane.id, sessionId: hermes.firstSession, checkpoint: cp, createdAt: new Date().toISOString() }) + '\n');
+    },
+  } : {
     verb: 'Write', what: `the first-wake note's receipt`, detail: `next-wake.${spec.lane.id}.json: a fresh session, no tail to resume`,
     run() {
       // created: true marks this as a CREATION's receipt, distinct from the
@@ -468,8 +546,10 @@ function firstSessionStep(spec, hub, ctx, noActivate, cpPath, laneWc) {
     },
   };
   const launch = {
-    verb: 'Open', what: `a Terminal window running ${spec.lane.provider === 'codex' ? 'Codex' : 'Claude Code'} (${spec.lane.model})`,
-    detail: spec.lane.provider === 'codex' ? "a fresh session: their first wake. Codex asks you to sign this agent in there (the login is yours) and whether to trust its folder" : 'a fresh session: their first wake',
+    verb: 'Open', what: `a Terminal window running ${{ codex: 'Codex', hermes: 'Hermes' }[spec.lane.provider] ?? 'Claude Code'} (${spec.lane.model})`,
+    detail: spec.lane.provider === 'codex' ? "a fresh session: their first wake. Codex asks you to sign this agent in there (the login is yours) and whether to trust its folder"
+      : spec.lane.provider === 'hermes' ? 'their first session: their first wake. Hermes asks you there for this agent\'s OpenRouter key if it has none (the key is yours)'
+      : 'a fresh session: their first wake',
     run() {
       if (noActivate) return;
       // Quoted for paths with spaces (opus's read, 6d); platform.mjs owns
