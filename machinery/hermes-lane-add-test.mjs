@@ -10,7 +10,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hermesConfigYaml, parseImportedId, seedTranscript, foldTargetFor, modelWindow, HERMES_RULINGS } from './hermescreate.mjs';
+import { hermesConfigYaml, parseImportedId, seedTranscript, foldTargetFor, modelWindow, modelListing, HERMES_RULINGS } from './hermescreate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let pass = 0, fail = 0;
@@ -40,6 +40,7 @@ for line in open(sys.argv[2]):
 print(out)' "$3" "$HERMES_HOME/config.yaml"
 fi
 env | sort > "$HERMES_HOME/fakehermes.env"
+[ "$1 $2" = "sessions rename" ] && [ -f "$HERMES_HOME/.renamefail" ] && { echo "rename broke" >&2; exit 1; }
 if [ "$1 $2" = "sessions import" ]; then [ -f "$HERMES_HOME/.importfail" ] && { echo "boom" >&2; exit 1; }; [ -f "$HERMES_HOME/.importsilent" ] && exit 0; echo "✓ Imported Claude Code session as 20261202_120000_ab12cd"; echo "  Continue it with:  hermes --resume 20261202_120000_ab12cd"; fi
 exit 0
 `);
@@ -118,6 +119,12 @@ try {
     assert.match(err ?? '', /hermes sessions import named no session/);
     assert.equal(cfg().lanes.silent, undefined);
   });
+  await check('a rename that fails is cosmetic: Add agent still claims the lane, its session named (M8)', () => {
+    const h5 = join(scratch, 'h5'); mkdirSync(h5, { recursive: true }); writeFileSync(join(h5, '.renamefail'), '');
+    nw('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'plain', hermesHome: h5 } }), cfgPath);
+    assert.equal(cfg().lanes.plain?.provider, 'hermes');
+    assert.equal(JSON.parse(readFileSync(join(hub, 'wakecycle', 'next-wake.plain.json'), 'utf8')).sessionId, '20261202_120000_ab12cd');
+  });
   await check('an import that fails stops Add agent before the claim', () => {
     const h2 = join(scratch, 'h2'); mkdirSync(h2, { recursive: true }); writeFileSync(join(h2, '.importfail'), '');
     const err = dies('apply', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'wren', hermesHome: h2 } }), cfgPath);
@@ -141,6 +148,10 @@ try {
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'auto', model: 'deepseek/deepseek-v4.1-flsh-1017' } }), cfgPath) ?? '', /isn't on OpenRouter's model list/, 'with a target typed too');
     const offline = (m) => JSON.parse(execFileSync(process.execPath, [join(HERE, 'nightwatch.mjs'), 'plan', spec({ op: 'lane-add', lane: { ...auto, id: 'auto', model: m } })], { encoding: 'utf8', env: { ...env(cfgPath), WEFT_NW_MODEL_LIST: join(scratch, 'no-such-list.json') } })).steps.find((x) => x.verb === 'Add').detail;
     assert.match(offline('unknown/model'), /, 32k \(the model's window is unknown: half of Hermes's 64k floor\)/, 'the list unreachable: unknown, not refused');
+    // a variant suffix OpenRouter takes at request time (":nitro" and the like) isn't on the list itself: its model is
+    // (Sonnet's #107 question); a typo before the colon is still a typo
+    assert.match(said('deepseek/deepseek-v4.1-flash-1017:nitro'), /, 82k \(half of the model's 163,840-token window, at most 250k\)/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...auto, id: 'auto', model: 'deepseek/deepseek-v4.1-flsh-1017:nitro' } }), cfgPath) ?? '', /isn't on OpenRouter's model list/);
     nw('apply', spec({ op: 'lane-add', lane: { ...auto, id: 'auto' } }), cfgPath);
     assert.equal(cfg().lanes.auto.targetTokens, 81920);
   });
@@ -161,6 +172,10 @@ try {
     assert.equal(parseImportedId('✓ Imported Claude Code session as 20261202_112847_bf73ab\n  Continue it with: …'), '20261202_112847_bf73ab');
     assert.equal(parseImportedId('nothing imported'), null);
     assert.equal(parseImportedId('Imported Claude Code session as $(rm -rf ~)'), null, 'a strange id is refused');
+  });
+  await check('an answer from the list with no model data (a rate limit, an error body) is unreachable, not "unlisted" (M5)', async () => {
+    const r = await modelListing('x/y', { fetchJson: async () => ({ error: { code: 429, message: 'rate limited' } }) });
+    assert.deepEqual(r, { reachable: false, listed: null, window: null });
   });
   await check('the fold target from the model window: half, at most 250k; the window read from OpenRouter\'s list', async () => {
     assert.equal(foldTargetFor(1_000_000), 250_000); assert.equal(foldTargetFor(128_000), 64_000); assert.equal(foldTargetFor(null), 32_000);
