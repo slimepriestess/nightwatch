@@ -336,6 +336,16 @@ elif [ "$WEFT_PROVIDER" = hermes ]; then
   # Atomic, so a half-written file is never what a turn reads. Then `hermes --resume <id>` and nothing else: Hermes
   # refuses creation overrides on a resume ("Resume retains gateway session policy", leg 1's real run). A first wake
   # starts a fresh classic chat.
+  # SOUL.md is loaded up to context_file_max_chars, and a longer one is cut in its MIDDLE (probe P3), so the whole head
+  # (the checkpoint and this wake's lines) has to fit. Read through Hermes's own `config get` (the resolved value).
+  CAP="$(HERMES_HOME="$HERMES_HOME_DIR" "$HERMES_BIN" config get context_file_max_chars 2>/dev/null | tail -n 1)"
+  HEAD_CHARS="$("$NODE" -e 'process.stdout.write(String([...require("fs").readFileSync(process.argv[1], "utf8")].length))' "$HEAD" 2>/dev/null)" || HEAD_CHARS=""
+  case "$CAP" in ''|*[!0-9]*) CAP_BAD=1 ;; *) CAP_BAD= ;; esac
+  if [ -n "$CAP_BAD" ] || [ -z "$HEAD_CHARS" ] || [ "$HEAD_CHARS" -gt "$CAP" ]; then
+    echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE REFUSED for $LANE: the head is ${HEAD_CHARS:-?} chars and hermes reports context_file_max_chars = ${CAP:-<nothing>}; SOUL.md past the cap is cut in its middle (probe P3) — not waking" >> "$WEFT_LOG"
+    echo "WAKE REFUSED: hermes lane $LANE — the head (${HEAD_CHARS:-?} chars) doesn't fit context_file_max_chars (${CAP:-unset})"
+    exit 7
+  fi
   if ! { cp "$HEAD" "$HERMES_HOME_DIR/SOUL.md.tmp.$$" && mv -f "$HERMES_HOME_DIR/SOUL.md.tmp.$$" "$HERMES_HOME_DIR/SOUL.md"; }; then
     rm -f "$HERMES_HOME_DIR/SOUL.md.tmp.$$" 2>/dev/null
     echo "$(date -u +%Y-%m-%dT%H:%M:%S.000Z) WAKE FAILED for $LANE: couldn't write the head to $HERMES_HOME_DIR/SOUL.md — refusing an unauthored morning" >> "$WEFT_LOG"
