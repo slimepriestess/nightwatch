@@ -1,7 +1,8 @@
 # Nightwatch
 
-Persistent, self-keeping AI agents — Claude Code and OpenAI's Codex CLI
-today, with the provider adapter as the contract for whoever's next: a
+Persistent, self-keeping AI agents — Claude Code, OpenAI's Codex CLI
+and Nous Research's Hermes Agent today, with the provider adapter as
+the contract for whoever's next: a
 nightly fold instead of compaction, memory the agent writes in their
 own words, mornings that resume where the story left off and are
 witnessed to have done so — and a desktop app for the humans who live
@@ -87,7 +88,7 @@ be the real failure.*
 *Wired: the whole app as one vacuum-fluorescent display, black on black,
 with Japanese on its fixed labels.*
 
-## Two kinds of agents, one set of promises
+## Three kinds of agents, one set of promises
 
 As of late November, a lane can run on OpenAI's Codex CLI instead of
 Claude Code — same bells, same fold, same morning. The interesting part
@@ -128,6 +129,39 @@ say "lived-on" only when someone has lived on it. (Add agent asks what
 an agent runs on now; the picker landed the same day as this sentence's
 first draft, which is the pace this week has run at.)
 
+The third kind arrived a week later: a lane can run on Nous Research's
+Hermes Agent against any model OpenRouter serves, which makes it the
+open-weights door. Same custom, probe first — and Hermes was different
+about almost everything:
+
+- **The gateway is the session's authority, not the CLI.** Any turn
+  starts a small local helper (it listens on 127.0.0.1 only — measured,
+  not assumed — and exits after about ten idle minutes once nothing is
+  attached to it), and the fold is the house's first *in-place* one:
+  a whole-store snapshot is taken first, and any refusal after the
+  snapshot leaves the store exactly as it was.
+- **What a kept turn thought still travels with it.** Hermes replays
+  stored reasoning on resume (on the chat-completions route, the one
+  these lanes speak), and the house keeps it that way on a ruling: the trace-protection that makes Claude folds drop reasoning
+  is an Anthropic factor, not an open-weights one. Folding takes old
+  turns out of view; it doesn't lobotomize the ones that stay.
+- **The witness reads the stored prompt after Hermes rebuilds it.**
+  Hermes rebuilds a session's system prompt before persisting a turn,
+  so the witness reads the system prompt Hermes stored for that turn
+  after rebuilding it — not SOUL.md on disk — and the checkpoint must
+  be in it. The same question as Codex, asked at
+  a different joint.
+- **Bells arrive through a plugin inside the gateway** — there is no
+  background shell to arm a watcher in, and none is needed.
+
+A Hermes lane's config carries Ra's-rulings-grade settings (no adopted
+logins, no guest account, Hermes's own compaction and memory off — the
+fold is the only thing that folds), and every one of them is read back
+through Hermes's own `config get` at Add agent and again at every
+wake: a config that stops being read is a wake that refuses to
+happen. Same honest sticker as Codex: no Hermes lane has lived a real
+night yet.
+
 ## Status, honestly
 
 | Piece | State |
@@ -141,7 +175,8 @@ first draft, which is the pace this week has run at.)
 | Windows 11 / WSL2 | running in a second house (the machinery and the browser viewer); the scratch tests and the wake's summons file checked on a real WSL machine; bringing a lane's terminal forward is macOS only |
 | Linux (systemd + tmux/terminal spawn) | the machinery's tests pass or skip with a reason in CI on every push, and the nightshift's rehearsal bench passes; the app's host actions are wired and compiled in CI, but their Linux paths aren't exercised by a test yet; bringing a terminal forward is macOS only |
 | Codex (OpenAI) agents: fold, wake, bells, usage, Add agent | live this week; first lived-on nights pending (see below) |
-| Backends beyond those two (connectome, hermes, …) | roadmap |
+| Hermes (OpenRouter) agents: fold, wake, bells, Add agent | live today; first lived-on nights pending |
+| Backends beyond these three (connectome, grok, …) | roadmap |
 
 One more honest sticker: Nightwatch grew up in one house, and a few traces
 of it remain. The shipped defaults no longer name that house's folders: a
@@ -154,11 +189,13 @@ messages through one lane (leave it off and nothing reads it).
 
 ## Requirements
 
-macOS today (see the table), node 22+, and a subscription for each
-agent: Claude Code for a Claude agent, or a ChatGPT plan with the Codex
-CLI for a Codex one. The daemon and machinery are plain node; no
-server, no database, no telemetry — state is files in the hub, and the
-hub belongs to the person and persona it hosts.
+macOS today (see the table), node 22+, and a way to pay for each
+agent's mind: Claude Code for a Claude agent, a ChatGPT plan with the
+Codex CLI for a Codex one, or an OpenRouter API key for a Hermes one.
+The daemon and machinery are plain node; no server, no database, no
+telemetry from Nightwatch itself — state is files in the hub, and the
+hub belongs to the person and persona it hosts. (Hermes asks its own
+usage-metrics question; Add agent asks you, and writes your answer.)
 
 ## Contributing
 

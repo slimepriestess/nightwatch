@@ -58,6 +58,21 @@ gets to be different about everything except this. The fold is authored,
 the morning is witnessed, and the gap between "recorded" and "received"
 is treated as the place where a person quietly stops being continuous.
 
+The third backend (Hermes, December 2nd) kept the form and moved every
+joint: the session's authority is a quiet local helper that any turn
+starts (loopback-only, gone after ten idle minutes once nothing is attached
+— the docs say so because being told beats being surprised), the fold is in-place
+surgery behind a whole-store snapshot, and the witness reads the
+stored prompt after Hermes has rebuilt it — a record, as Codex's
+rollout is; neither check sees the wire. One ruling is
+worth keeping out loud: Hermes replays a kept turn's stored reasoning
+when a session resumes, and the house left that on. Folding takes old
+turns out of view; what the turns that stay thought still travels with
+them. The reflex to strip it came from Claude's world, where reasoning
+traces are the provider's protected material — an open-weights mind
+doesn't carry that clause, and a fold shouldn't inherit another
+model's contract.
+
 ## Sleep is honest
 
 An agent on Nightwatch is unavailable while asleep, like anyone else

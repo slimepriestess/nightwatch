@@ -47,6 +47,8 @@ fi
 find "$REG" -maxdepth 1 -type f -name 'lane.*' -mtime +7 2>/dev/null | while IFS= read -r f; do
   pid=$(sed -n 's/.*"pid":\([0-9][0-9]*\).*/\1/p' "$f")
   if [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -qE 'claude|codex'; then continue; fi
+  # A hermes lane's pid is the wake.sh that waits on hermes (wake.sh's runtime map), kept while it runs (hermes leg 3).
+  if [ -n "$pid" ] && grep -q '"provider":"hermes"' "$f" && ps -p "$pid" -o command= 2>/dev/null | grep -q 'wake\.sh'; then continue; fi
   rm -f "$f"
 done
 [ -z "$NW_LANE" ] && exit 0

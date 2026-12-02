@@ -71,8 +71,10 @@ import { notifyBanner } from './platform.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { contextOfEntries, envWithConfig, loadConfig, loadConfigFrom, providerOf, windowForLane } from './config.mjs';
 import { codexHeadWitness, codexUsageOf, findRollout } from './codexlane.mjs';
+import { hermesHeadWitness } from './providers/hermes.mjs';
 
 const CFG = loadConfig();
 const W = CFG.watch;
@@ -651,6 +653,67 @@ function codexWitnessCheck(now) {
   if (keep.length > 200) for (const k of keep.slice(0, keep.length - 200)) delete state.codexWitnessed[k];
 }
 
+// Leg 2 of the Hermes lane: a wake's head, witnessed from the session's stored prompt in its own state.db. A rebuilt
+// prompt holds SOUL.md verbatim, and refresh-prompts rebuilds at the session's next turn (RAN, 12/01), so a wake is
+// judged once a turn exists after its fold. A Hermes fold is in place, so the same session id comes back every night:
+// the witness is keyed by the FOLD ROW (tail and time), never the tail alone, or the second night would go unjudged.
+// node:sqlite loads only when a Hermes fold row needs judging, and its experimental notice is kept out of the log.
+let sqliteMod = null;
+function sqlite() {
+  if (sqliteMod) return sqliteMod;
+  const ew = process.emitWarning;
+  process.emitWarning = (w, ...a) => (String(w?.message ?? w).includes('SQLite') ? undefined : ew.call(process, w, ...a));
+  try { sqliteMod = createRequire(import.meta.url)('node:sqlite'); } finally { process.emitWarning = ew; }
+  return sqliteMod;
+}
+function hermesWitnessCheck(now) {
+  let rows = [];
+  try { rows = readFileSync(P.folds, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return; }
+  state.hermesWitnessed ??= {};
+  const due = rows.filter((r) => r.provider === 'hermes' && r.tail && !state.hermesWitnessed[`${r.tail}@${r.at}`] && now - Date.parse(r.at) < COST_LOOKBACK_MS);
+  if (!due.length) return;
+  const { DatabaseSync } = sqlite();
+  const hermesLanes = Object.entries(CFG.lanes ?? {}).filter(([, l]) => l?.provider === 'hermes' && l.hermesHome);
+  for (const row of due) {
+    const key = `${row.tail}@${row.at}`;
+    const foldAt = Date.parse(row.at);
+    // A fold row names no lane; the session lives in exactly one lane's store (ids are local-<64 hex>).
+    let lane = null; let found = null;
+    for (const [name, l] of hermesLanes) {
+      let db = null;
+      try {
+        db = new DatabaseSync(join(l.hermesHome, 'state.db'), { readOnly: true });
+        const s = db.prepare('select system_prompt_hash from sessions where id = ?').get(row.tail);
+        if (!s) continue;
+        const first = db.prepare('select min(timestamp) t from messages where session_id = ? and active = 1 and timestamp > ?').get(row.tail, foldAt / 1000)?.t;
+        const prompt = s.system_prompt_hash ? db.prepare('select prompt from system_prompts where hash = ?').get(s.system_prompt_hash)?.prompt ?? null : null;
+        lane = name; found = { first, prompt };
+        break;
+      } catch { /* a store we can't read this tick: try again next tick */ } finally { try { db?.close(); } catch {} }
+    }
+    if (!lane || found.first == null) continue; // not a lane this hub runs, or no turn since the fold yet
+    const firstAt = found.first * 1000;
+    // The head wake.sh saved for this wake: written after the fold and before its first turn.
+    let head = null;
+    try {
+      const kept = join(P.wakecycle, `last-head.${lane}`);
+      const mt = statSync(kept).mtimeMs;
+      if (mt >= foldAt && mt <= firstAt) head = readFileSync(kept, 'utf8');
+    } catch {}
+    const w = hermesHeadWitness({ prompt: found.prompt, head });
+    state.hermesWitnessed[key] = w.status;
+    if (w.status === 'ok') { log(`hermes wake head witnessed for ${lane} (${row.tail.slice(0, 14)}…): the head is in the stored prompt`); continue; }
+    const text = w.status === 'missing'
+      ? 'woke without its checkpoint: the head wake.sh wrote to SOUL.md is not in the session\'s stored prompt'
+      : WITNESS_TEXT.unwitnessed;
+    emit({ at: new Date(firstAt).toISOString(), kind: 'head-not-in-prompt', lane, session: row.tail, reason: w.status, alarm: true });
+    log(`HEAD NOT IN PROMPT: ${lane} (${row.tail.slice(0, 14)}…) ${text}`);
+    notify({ kind: 'head-not-in-prompt', cause: w.status, lane, session: row.tail, title: 'Woke without its checkpoint', text: `${cap(agentLabel(lane))} ${text}. Fold it again (Fold now) once it's quiet, or tell it what it missed.` });
+  }
+  const keep = Object.keys(state.hermesWitnessed);
+  if (keep.length > 200) for (const k of keep.slice(0, keep.length - 200)) delete state.hermesWitnessed[k];
+}
+
 // Leg 4: a codex plan's windows for the persona card. Claude Code's come from its statusline (usage-tee.mjs); codex
 // has no statusline, but every token_count row in a rollout carries the plan's rate limits. So each tick reads the
 // tail of each codex lane's newest registered session and writes the newest reading to paths.usageCodex, in
@@ -879,6 +942,7 @@ function check() {
   try { l3DueCheck(now); } catch (e) { log(`l3-due check failed: ${e.message}`); }
   try { wakeCostCheck(now); } catch (e) { log(`wake-cost check failed: ${e.message}`); }
   try { codexWitnessCheck(now); } catch (e) { log(`codex witness check failed: ${e.message}`); }
+  try { hermesWitnessCheck(now); } catch (e) { log(`hermes witness check failed: ${e.message}`); }
   try { codexUsageCheck(); } catch (e) { log(`codex usage check failed: ${e.message}`); }
   try { foldFailureCheck(); } catch (e) { log(`fold-failure check failed: ${e.message}`); }
   if (JSON.stringify(state) !== before) saveState();

@@ -421,9 +421,11 @@ function add_slot(open_ = false, sc = { sleep: '02:00', wake: '08:00' }, step = 
       <button type="button" data-action="add-lane" data-part="add" aria-expanded="${open_ ? 'true' : 'false'}">${icon('plus')}<span>Add agent</span></button>
       <form data-part="add-form" aria-label="New agent">
         <label><span>Lane name</span><input type="text" data-field="id" placeholder="e.g. scout" autocomplete="off" spellcheck="false"></label>
-        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option></select></label>
+        <label><span>Runs on</span><select data-field="provider"><option value="claude-code">Claude Code</option><option value="codex">Codex</option><option value="hermes">Hermes (OpenRouter)</option></select></label>
         <label data-part="model-claude"><span>Model</span><select data-field="model">${model_opts()}</select></label>
         <label data-part="model-codex" hidden><span>Model</span><select data-field="codexModel">${codex_model_opts()}</select></label>
+        <label data-part="model-hermes" hidden><span>Model</span><input type="text" data-field="hermesModel" value="deepseek/deepseek-v4.1-flash-1017" placeholder="an OpenRouter model id" autocomplete="off" spellcheck="false"></label>
+        <label data-part="hermes-telemetry" hidden><input type="checkbox" data-field="hermesTelemetry"><span>Share usage metrics with Nous Research (Hermes&#39;s maker)</span></label>
         <label data-part="global-schedule"><input type="checkbox" data-field="inherit" checked><span>Use global nightshift settings</span></label>
         <div data-part="own-schedule"><label>${icon('moon')} Sleep <input type="time" data-field="sleep" value="${esc(sc.sleep)}" disabled></label>
           <label>${icon('sun')} Wake <input type="time" data-field="wake" value="${esc(sc.wake)}" disabled></label></div>
