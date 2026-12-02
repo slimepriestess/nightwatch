@@ -148,10 +148,14 @@ try {
     assert.equal(rowWakeRuns({ pid: 1, at: '2026-12-01T00:00:00Z' }, { ...fake, alive: () => true }), false, 'pid 1 is never a wake.sh of ours');
   });
 
-  await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome', () => {
-    assert.deepEqual(hermesBellPlan({ hermesHome: '/h', gateway: { pid: 5 } }), { act: 'drop' });
-    assert.deepEqual(hermesBellPlan({ hermesHome: '/h', gateway: null }), { act: 'skip', why: 'no live gateway' });
+  await check('the bell plan: drop to a live gateway, skip without one, fail with no hermesHome or no bell plugin to hear it', () => {
+    const home = scratch('plan'); mkdirSync(join(home, 'plugins', 'nightwatch-bell'), { recursive: true });
+    writeFileSync(join(home, 'plugins', 'nightwatch-bell', '__init__.py'), '');
+    assert.deepEqual(hermesBellPlan({ hermesHome: home, gateway: { pid: 5 } }), { act: 'drop' });
+    assert.deepEqual(hermesBellPlan({ hermesHome: home, gateway: null }), { act: 'skip', why: 'no live gateway' });
     assert.deepEqual(hermesBellPlan({ hermesHome: null, gateway: { pid: 5 } }), { act: 'fail', why: 'no hermesHome' });
+    assert.deepEqual(hermesBellPlan({ hermesHome: scratch('noplugin'), gateway: { pid: 5 } }), { act: 'fail', why: 'no nightwatch-bell plugin in the lane\'s HERMES_HOME' },
+      'a note with no plugin to inject it would never be heard, and the log would say it was dropped');
   });
 
   await check('a bell note lands whole in the spool, under a name the plugin\'s *.txt glob takes, and nothing else', () => {
