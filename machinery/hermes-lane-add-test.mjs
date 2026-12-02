@@ -116,8 +116,8 @@ try {
   });
   await check('refused up front: no telemetry answer, no fold target, a bad model id, adopting, or a hermes persona at init', () => {
     const { telemetry, ...noTel } = lark.lane;
-    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /telemetry must be true or false/);
-    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a3', model: 'not a model id' } }), cfgPath) ?? '', /OpenRouter model id/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...noTel, id: 'a1' } }), cfgPath) ?? '', /lane\.telemetry must be true or false: Hermes asks whether to share anonymous usage metrics/);
+    assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a3', model: 'not a model id' } }), cfgPath) ?? '', /lane\.model must be an OpenRouter model id/);
     assert.match(dies('plan', spec({ op: 'lane-add', lane: { ...lark.lane, id: 'a4', firstSession: { kind: 'adopt', sessionId: 'x' } } }), cfgPath) ?? '', /starts from its own first session/);
     assert.match(dies('plan', spec({ op: 'init', hub: join(scratch, 'hub2'), lane: { ...lark.lane, id: 'main' }, persona: { about: 'x', person: 'y' } })) ?? '', /added to a hub that exists/);
   });
