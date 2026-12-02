@@ -4,11 +4,11 @@
 // row is a scratch state.db with the columns Hermes writes.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, endWindow, closeHermesSession, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
+import { hermesGateway, hermesQuietMs, hermesSessionRow, hermesBellPlan, hermesLiveSessions, rowWakeRuns, hermesWindow, hermesClose, endSession, endWindow, closeHermesSession, staleClaims, dropBellNote, isHermesGateway, startMatches, startOf, BELL_SPOOL } from './hermeslane.mjs';
 
 let pass = 0, fail = 0;
 async function check(name, fn) {
@@ -105,9 +105,16 @@ try {
     assert.equal(hermesQuietMs(scratch('nodb'), SID, now), null, 'no state.db');
     assert.equal(hermesQuietMs(null, SID, now), null);
     assert.equal(hermesSessionRow(home, SID).endedAt, null);
-    const odd = scratch('oddrows'); stateDb(odd, [{ id: 'local-blank', started: now / 1000 - 40, last: '' }, { id: 'local-junk', started: 'x', last: 'never' }]);
-    assert.equal(hermesQuietMs(odd, 'local-blank', now), 40_000, 'a blank last_activity_at falls back to started_at, never to the epoch (Sonnet\'s H15)');
-    assert.equal(hermesQuietMs(odd, 'local-junk', now), null, 'nothing readable: unknown, which is not quiet');
+    // Only a NULL last_activity_at (a session never spoken to, as Hermes writes it) falls back to started_at. A value that
+    // is there but unreadable (blank, junk, 0, negative) is unknown, never quiet: a tail session recurs across nights, so
+    // its started_at is days back and would read a working window as quiet for days (Sonnet's #105 re-check question).
+    const odd = scratch('oddrows');
+    stateDb(odd, [{ id: 'local-null', started: now / 1000 - 40, last: null }, { id: 'local-blank', started: now / 1000 - 40, last: '' },
+      { id: 'local-junk', started: now / 1000 - 40, last: 'never' }, { id: 'local-zero', started: now / 1000 - 40, last: 0 },
+      { id: 'local-neg', started: now / 1000 - 40, last: -5 }, { id: 'local-nothing', started: 'x', last: null }]);
+    assert.equal(hermesQuietMs(odd, 'local-null', now), 40_000, 'never spoken to: quiet since it started');
+    for (const id of ['local-blank', 'local-junk', 'local-zero', 'local-neg']) assert.equal(hermesQuietMs(odd, id, now), null, `${id}: unknown, never quiet`);
+    assert.equal(hermesQuietMs(odd, 'local-nothing', now), null, 'nothing readable: unknown');
   });
 
   await check('live hermes sessions: the lane\'s newest hermes row, on a live gateway, with its session in the store and not ended', async () => {
@@ -293,6 +300,17 @@ try {
     closeHermesSession({ pid: process.pid, sessionId: SID, provider: 'hermes', row: null }, { log: (l) => more.push(l) });
     assert.match(more.join('\n'), /hermes close for local-ab…: no window to end/, 'each thing not stopped is logged (Sonnet\'s N11)');
     assert.match(more.join('\n'), new RegExp(`hermes close for local-ab…: pid ${process.pid} is not a hermes gateway now`));
+  });
+  await check('a claim older than a few minutes is found (a bell a gateway claimed and never finished; Sonnet\'s #105 ask)', () => {
+    const home = scratch('claims'); const spool = join(home, BELL_SPOOL); mkdirSync(spool);
+    const now = Date.now();
+    writeFileSync(join(spool, '.claimed-4242-1-bell.txt'), 'x'); writeFileSync(join(spool, '.claimed-4243-2-bell.txt'), 'x');
+    writeFileSync(join(spool, '3-bell.txt'), 'x');
+    const old = new Date(now - 10 * 60_000); utimesSync(join(spool, '.claimed-4242-1-bell.txt'), old, old);
+    const got = staleClaims(home, { now, olderMs: 5 * 60_000 });
+    assert.deepEqual(got.map((c) => c.name), ['.claimed-4242-1-bell.txt'], 'only the old claim; a fresh claim and a waiting note are not');
+    assert.ok(got[0].ageMs >= 10 * 60_000 - 2000);
+    assert.deepEqual(staleClaims(scratch('noclaims')), [], 'no spool: none');
   });
   await check('live hermes sessions carry their registry row, so a close can find the window', async () => {
     const home = scratch('rowcarry'); const wc = scratch('rowcarry-wc');
