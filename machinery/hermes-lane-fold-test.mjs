@@ -194,6 +194,15 @@ async function until(fn, ms = 20_000) { const end = Date.now() + ms; while (Date
     gaveUp && /"kind":"trim-failed"[^\n]*"alarm":true/.test(readFileSync(join(h.root, 'events.jsonl'), 'utf8')) && foldRows(h).length === 0 && alive(h.gw.pid) && !existsSync(join(h.root, 'wakecycle', 'next-wake.solo.json')));
 }
 {
+  // a pid file naming a live process that is not this session's waiter (a recycled pid; a stale file): no waiter is
+  // waiting, so a new one starts (P2)
+  const h = await liveHub({ window: false });
+  writeFileSync(join(h.root, 'wakecycle', `hermes-fold.solo.${SID}.pid`), `${process.pid}\n`);
+  const r = sleep(h, '--wait-turn-ms', '3000');
+  check('a stale pid file (a live pid that is not a waiter) doesn\'t stop a new waiter', r.status === 0 && /when this turn ends/.test(r.stdout + r.stderr) && !/already waiting/.test(r.stdout + r.stderr), (r.stdout + r.stderr).slice(-300));
+  await until(() => existsSync(join(h.root, 'events.jsonl')), 15_000);   // let its waiter give up before cleanup
+}
+{
   // a stop that fails for another reason than a live turn gives up at once, not at the deadline (S3)
   const h = await liveHub({ window: false });
   writeFileSync(join(h.home, '.stopbroken'), '');
