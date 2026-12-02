@@ -308,6 +308,21 @@ try {
         : [join(MACHINERY_DIR, 'trim.mjs'), sessionId, '--target-tokens', String(target)], { encoding: 'utf8' }),
   );
 } catch (e) {
+  // hermesfold.mjs exit 3: the rows ARE folded (the commit happened) but a step after it failed, so the stored prompt
+  // may still hold the old checkpoint. That is a fold, recorded as one, with an alarm; never a skipped fold.
+  let folded = null;
+  if (HERMES && e.status === 3) { try { folded = JSON.parse(e.stdout); } catch {} }
+  if (folded?.postCommitFailed) {
+    trimOut = folded;
+    console.error(`sleep.mjs: FOLDED, but the prompt may be stale: hermesfold committed the fold and then failed: ${folded.postCommitFailed}. `
+      + 'The rows are archived and the fold is recorded; the wake writes SOUL.md and refreshes the prompt again.');
+    try {
+      appendFileSync(CFG.paths.events, JSON.stringify({ at: new Date().toISOString(), kind: 'fold-prompt-stale', lane, provider: PROVIDER, session: sessionId, cause: folded.postCommitFailed.slice(0, 300), alarm: true }) + '\n');
+    } catch { /* an event lost, never a fold lost */ }
+  } else trimFailed(e);
+}
+// A failed trim is a skipped fold: said on stderr and in the event stream, exit 1, no fold row.
+function trimFailed(e) {
   const why = e.stderr?.toString().trim() || e.message;
   console.error(`trim failed for session ${sessionId}: ${why}`);
   // A failed trim is a skipped fold (the output check refuses a tail that
@@ -414,6 +429,7 @@ appendFileSync(
     ...(trimOut.tornLines ? { tornLines: trimOut.tornLines } : {}),
     ...(trimOut.claudeVersion ? { claudeVersion: trimOut.claudeVersion } : {}),
     ...(trimOut.codexVersion ? { codexVersion: trimOut.codexVersion } : {}),
+    ...(trimOut.postCommitFailed ? { postCommitFailed: trimOut.postCommitFailed } : {}),
     tail: trimOut.newSessionId,
     ...(continued.followed.length ? { continuedFrom: continued.followed } : {}),
     ...(deadWake.skipped.length ? { deadWakesSkipped: deadWake.skipped } : {}),
