@@ -1,6 +1,6 @@
 // Fullscreen (nightwatch#106): drives the built fixture in headless Chrome and reads back what runtime.js did.
 // Fullscreen is Vertical filling the screen: choosing it sets data-layout="column" and data-full="true", the app
-// fills the canvas, it can't be dragged, the personas share the room by agent count, and a skin that arranges
+// fills the canvas, it can't be dragged, each persona keeps Vertical's one-card column, and a skin that arranges
 // itself (Moonlamp) shows Horizontal without forgetting the choice. Run:
 //   node --experimental-websocket skins/test/fullscreen.mjs [a served viewer's URL, for the reload checks]
 // No viewer and no window: a file:// page in a throwaway headless profile (chrome.mjs).
@@ -50,9 +50,10 @@ try {
   await ev(pick('layout', 'full')); await sleep(300);
   await check('Fullscreen is Vertical with the full flag', `[${app}.dataset.layout, ${app}.dataset.full]`, ['column', 'true']);
   await check('the app fills the canvas, 12px in', `(()=>{const r=${app}.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom)]})()`, [12, 12, 12, 12]);
-  await check('the personas share the room by agent count (Weft, three agents, about three times Lark, one)', `(()=>{const [w,l]=[...document.querySelectorAll('.nw-persona')].map(p=>p.getBoundingClientRect().width);return w>2.5*l})()`, true);
-  await check("a persona's agents sit side by side when there's room", `(()=>{const t=[...document.querySelector('.nw-persona').querySelectorAll(':scope > .nw-lane:not(.nw-add)')].map(l=>Math.round(l.getBoundingClientRect().top));return t.length>1&&t[0]===t[1]})()`, true);
-  await check('the personas reach the right edge of the app', `(()=>{const a=${app}.getBoundingClientRect(),l=document.querySelector('.nw-app > .nw-lanes').getBoundingClientRect();return Math.abs(a.right-l.right)<=12})()`, true);
+  await check("a persona's card is as wide as its agents' cards (Vertical's column, one card wide)", `(()=>{const p=document.querySelector('.nw-persona');const c=p.querySelector(':scope > [data-part="persona-card"]').getBoundingClientRect().width,l=p.querySelector(':scope > .nw-lane:not(.nw-add)').getBoundingClientRect().width;return Math.abs(c-l)<=2})()`, true);
+  await check("a persona's agents run down beneath its card", `(()=>{const r=[...document.querySelector('.nw-persona').querySelectorAll(':scope > .nw-lane:not(.nw-add)')].map(l=>l.getBoundingClientRect());return r.length>1&&r.every((b,i)=>i===0||(Math.round(b.left)===Math.round(r[0].left)&&b.top>=r[i-1].bottom-1))})()`, true);
+  await check('the personas sit side by side across the top', `(()=>{const t=[...document.querySelectorAll('.nw-persona')].map(p=>p.getBoundingClientRect());return t.length>1&&Math.round(t[0].top)===Math.round(t[1].top)&&t[1].left>=t[0].right-1})()`, true);
+  await check('the lanes area reaches the right edge of the app', `(()=>{const a=${app}.getBoundingClientRect(),l=document.querySelector('.nw-app > .nw-lanes').getBoundingClientRect();return Math.abs(a.right-l.right)<=12})()`, true);
 
   // Dragging is the app's (the runtime wires it only in the Tauri shell): stand in for it, and prove the harness can
   // see a drag (Horizontal) before reading that Fullscreen starts none.

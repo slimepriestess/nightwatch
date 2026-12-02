@@ -731,24 +731,15 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
 .nw-app[data-layout="column"] .nw-persona > * { align-self: stretch; width: auto; justify-self: stretch; }
 
 /* Fullscreen (nightwatch#106; Ra, 12/02: "the window is sized to the screen", not the OS's fullscreen): Vertical,
-   filling the screen. The shell pins the app to the canvas; here the personas share all the room right of the panel
-   column, each in proportion to its agents, and a persona's agents flow as many across as fit (Ra: "as many agents
-   per-row as the space permits"), the persona's card and its Add agent spanning the row. */
+   filling the screen. The shell pins the app to the canvas; here the lanes take all the room right of the panel
+   column. Each persona keeps Vertical's own column, one card wide, its agents running down beneath its card (Ra:
+   a persona card as wide as its agents "looks goofy"), and the personas sit side by side across the top. */
 /* (data-layout too: Vertical's own column rule is that specific, and this one comes after it) */
 .nw-app[data-layout="column"][data-full="true"] { grid-template-columns: var(--col-panel-w) minmax(0, 1fr); }
-.nw-app[data-full="true"] .nw-lanes { align-self: stretch; align-items: stretch; min-width: 0; min-height: 0; overflow: auto; }
-.nw-app[data-full="true"] .nw-persona { flex: 1 1 0; width: auto; min-width: var(--nw-lane-w, 236px); display: grid; align-content: start;
-  grid-template-columns: repeat(auto-fill, minmax(var(--nw-lane-w, 236px), 1fr)); }
-/* (agents only: the Add agent slot is a .nw-lane too, and counted it made every persona one agent bigger) */
-.nw-app[data-full="true"] .nw-persona:has(> .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add)) { flex-grow: 2; }
-.nw-app[data-full="true"] .nw-persona:has(> .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add)) { flex-grow: 3; }
-.nw-app[data-full="true"] .nw-persona:has(> .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add) ~ .nw-lane:not(.nw-add)) { flex-grow: 4; }
-.nw-app[data-full="true"] .nw-persona > :is(:not(.nw-lane), .nw-add) { grid-column: 1 / -1; }
+.nw-app[data-full="true"] .nw-lanes { align-self: stretch; min-width: 0; min-height: 0; overflow: auto; }
 /* The room no card uses is a backdrop in the skin's own material (--nw-full-backdrop; the sunk panel by default):
    Minimal stays one rectangle, its "sane" shape, and every other skin extends its own surface to the screen. */
 .nw-app[data-full="true"] .nw-lanes { background: var(--nw-full-backdrop, var(--nw-sunk)); }
-/* A card keeps its own height, as in Vertical (whose stretch is sideways in its flex column, but would be downward here) */
-.nw-app[data-full="true"] .nw-persona > .nw-lane { align-self: start; }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) .nw-persona > [data-part="persona-card"] { gap: 0; }
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] { padding: 9px 6px 9px 12px; } /* a card header's metrics: the badge sits where a card's avatar does */
 :is(.nw-app[data-layout="column"], .nw-app[data-layout="stack"], html[data-surface="popover"] .nw-app) [data-part="persona-card"] > [data-part="persona-name"] > [data-part="persona-toggle"] { margin-left: auto; }
