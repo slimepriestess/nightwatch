@@ -14,7 +14,10 @@ import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, mkdir
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
+// node:sqlite only when a session row is read: loading it prints an ExperimentalWarning, and sleep.mjs imports this
+// module for every lane (its ritual's stderr stays clean; hermes-lane-fold-test pins that).
+const require = createRequire(import.meta.url);
 
 const psCommand = (pid) => { try { return execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' }).trim(); } catch { return ''; } };
 const psChildren = (pid) => { try { return execFileSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number); } catch { return []; } };
@@ -89,6 +92,7 @@ export function hermesSessionRow(hermesHome, sessionId) {
   if (!hermesHome || !sessionId) return null;
   let db;
   try {
+    const { DatabaseSync } = require('node:sqlite');
     db = new DatabaseSync(join(hermesHome, 'state.db'), { readOnly: true });
     const r = db.prepare('SELECT last_activity_at, started_at, ended_at FROM sessions WHERE id = ?').get(sessionId);
     if (!r) return null;
