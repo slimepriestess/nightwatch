@@ -183,7 +183,7 @@ const windowFor = (id) => !id ? null : /haiku/.test(id) ? 200_000 : /^claude-(fa
 // find — and the old form keyed on THIS hub's lane names, a one-house trace).
 const modelWord = (id) => {
   if (!id || id === 'live') return null;
-  const m = /^claude-([a-z]+)-(\d+(?:-\d+)?)$/.exec(id);
+  const m = /^claude-([a-z]+)-(\d+(?:-\d+)?)(?:-\d{8})?$/.exec(id); // a -YYYYMMDD date suffix is not part of the word
   return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2].replace('-', '.')}` : id;
 };
 
@@ -261,6 +261,10 @@ function transcriptStats(cfg, io, sid) {
       const e = JSON.parse(l);
       const m = e.message, u = m?.usage;
       if (!u || !m.id) continue;
+      // An API error's row (isApiErrorMessage, model "<synthetic>", zero usage)
+      // is not a reply: it would clobber the card's model AND read ctx as 0
+      // mid-error (deadwake.mjs's own rule; opus's #114 ask 2).
+      if (e.isApiErrorMessage === true || m.model === '<synthetic>') continue;
       replies.set(m.id, {
         ts: Date.parse(e.timestamp),
         model: m.model,
@@ -683,9 +687,16 @@ export function assemble(cfg, io, range = '8h') {
     // that was folded: whatever happened, the refresh is over.
     if (foldRequest?.phase === 'refreshing' && alive && refreshFoldedSid && sessionSid && sessionSid !== refreshFoldedSid) foldRequest = undefined;
     const stats = alive && sessionSid ? transcriptStats(cfg, io, sessionSid) : { est: 0, series: Array(24).fill(0), model: null };
+    // Asleep, the card still says who sleeps there: the newest folded tail's
+    // model (a transcript, cached read), for lanes with no pinned model —
+    // ours predate Add agent, and read "Claude" every night without this
+    // (opus's #114 ask 1). The pin, when set, stays the louder voice: it is
+    // the declared intent of the next morning.
+    const lastFoldTail = !alive ? [...laneEvents].reverse().find((e) => e.kind === 'folded' && e.tail)?.tail : null;
+    const sleepModel = lastFoldTail ? transcriptStats(cfg, io, lastFoldTail).model : null;
     const activity = alive ? sessionActivity(cfg, io, sessionSid, r && livePids.has(r.pid) ? r.pid : undefined, livePids) : undefined;
     return {
-      id, model: lc.modelName ?? modelWord(stats.model) ?? modelWord(lc.model) ?? ({ codex: 'Codex', hermes: 'Hermes' })[lc.provider] ?? 'Claude', modelId: stats.model ?? 'live',
+      id, model: lc.modelName ?? modelWord(stats.model) ?? modelWord(lc.model) ?? modelWord(sleepModel) ?? ({ codex: 'Codex', hermes: 'Hermes' })[lc.provider] ?? 'Claude', modelId: stats.model ?? 'live',
       // An agent's chosen given name (lanes.<id>.given). Display only:
       // card.name stays the routing ref (runtime.js laneRef sends
       // data-name ?? data-lane to the host; hubs.mjs sets name on purpose).
