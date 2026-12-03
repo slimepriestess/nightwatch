@@ -653,5 +653,52 @@ const usageLine = (id, agoMs, ctxTokens, outTokens) => JSON.stringify({
   check('no cfg.paths.usage → no usage field (old configs unaffected)', noPath === undefined, JSON.stringify(noPath));
 }
 
+// ---- probes: the card's model WORD comes from the model id, not the lane's
+// name (marginalia's 12/02 find: Sonnet's card said "Claude"; fable/opus were
+// hardcoded by OUR hub's lane ids — a one-house trace in shipped machinery).
+{
+  const S1 = 'bbbbbbbb-1111-1111-1111-111111111111';
+  const S2 = 'bbbbbbbb-2222-2222-2222-222222222222';
+  const S3 = 'bbbbbbbb-3333-3333-3333-333333333333';
+  const uline = (model) => JSON.stringify({ timestamp: iso(60e3), message: { id: 'w1', model, usage: { input_tokens: 9000, output_tokens: 10 } } });
+  const CFG = { ...cfg, lanes: {
+    scout: { targetTokens: 250_000 },
+    left:  { targetTokens: 250_000 },
+    odd:   { targetTokens: 250_000 },
+    cold:  { targetTokens: 250_000, model: 'claude-haiku-4-5' },
+    herm:  { targetTokens: 50_000, provider: 'hermes', model: 'deepseek/deepseek-v4.1-flash-1017', hermesHome: '/hh', hermesBin: '/hb' },
+    named: { targetTokens: 250_000, modelName: 'Custom' },
+  } };
+  const io = {
+    readText: (p) => p === '/ev' ? JSON.stringify({ at: iso(60e3), kind: 'daemon-alive', armed: [] })
+      : p === '/armed' ? ''
+      : p === `/wc/lane.${S1}` ? JSON.stringify({ lane: 'scout', pid: 301 })
+      : p === `/wc/lane.${S2}` ? JSON.stringify({ lane: 'left', pid: 302 })
+      : p === `/wc/lane.${S3}` ? JSON.stringify({ lane: 'odd', pid: 303 })
+      : p === `/tx/${S1}.jsonl` ? uline('claude-sonnet-5-5')
+      : p === `/tx/${S2}.jsonl` ? uline('claude-fable-5')
+      : p === `/tx/${S3}.jsonl` ? uline('weird-model-x')
+      : null,
+    readDir: (p) => p === '/wc' ? [`lane.${S1}`, `lane.${S2}`, `lane.${S3}`] : [],
+    stat: (p) => p.startsWith('/tx/') ? { size: 500, mtimeMs: NOW - 60e3 } : null,
+    readTail: (p) => io.readText(p),
+    livePids: () => [301, 302, 303], psCommand: () => null, now: () => NOW,
+  };
+  const s9 = assemble(CFG, io, '8h');
+  const L = (id) => s9.LANES.find((l) => l.id === id);
+  check("a live lane's word comes from its session's model id (Sonnet 5.5, any lane name)",
+    L('scout')?.model === 'Sonnet 5.5', JSON.stringify(L('scout')?.model));
+  check('rename-proof: a lane not called fable still reads Fable 5 from its model id',
+    L('left')?.model === 'Fable 5', JSON.stringify(L('left')?.model));
+  check("an unrecognized model id shows as itself, never a false 'Claude'",
+    L('odd')?.model === 'weird-model-x', JSON.stringify(L('odd')?.model));
+  check("a sleeping lane falls back to its config's pinned model (Haiku 4.5)",
+    L('cold')?.model === 'Haiku 4.5', JSON.stringify(L('cold')?.model));
+  check('a hermes lane shows its OpenRouter id as written',
+    L('herm')?.model === 'deepseek/deepseek-v4.1-flash-1017', JSON.stringify(L('herm')?.model));
+  check('an explicit modelName still overrides everything',
+    L('named')?.model === 'Custom', JSON.stringify(L('named')?.model));
+}
+
 console.log(failures === 0 ? 'PROBES CLEAN' : `PROBES: ${failures} failure(s)`);
 process.exit(failures ? 1 : 0);

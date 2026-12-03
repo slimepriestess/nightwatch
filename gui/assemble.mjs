@@ -177,6 +177,16 @@ const statsCache = new Map();
 // lane's config can pin its own with contextWindow.
 const windowFor = (id) => !id ? null : /haiku/.test(id) ? 200_000 : /^claude-(fable|mythos|opus|sonnet)-/.test(id) ? 1_000_000 : null;
 
+// The card's model WORD, from a model id: claude-sonnet-5-5 -> "Sonnet 5.5".
+// Any other id (an OpenRouter model, something new) shows as itself: an
+// unfamiliar name is honest, a blanket "Claude" is not (marginalia's 12/02
+// find — and the old form keyed on THIS hub's lane names, a one-house trace).
+const modelWord = (id) => {
+  if (!id || id === 'live') return null;
+  const m = /^claude-([a-z]+)-(\d+(?:-\d+)?)$/.exec(id);
+  return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2].replace('-', '.')}` : id;
+};
+
 // The timeline's throughput strip, over the SELECTED range (Ra, 10/6: the
 // strip used to be each live session's last four hours in a fixed 8h frame,
 // so 24h/3d/7d stretched four hours across half the axis while the sleep
@@ -675,7 +685,7 @@ export function assemble(cfg, io, range = '8h') {
     const stats = alive && sessionSid ? transcriptStats(cfg, io, sessionSid) : { est: 0, series: Array(24).fill(0), model: null };
     const activity = alive ? sessionActivity(cfg, io, sessionSid, r && livePids.has(r.pid) ? r.pid : undefined, livePids) : undefined;
     return {
-      id, model: lc.modelName ?? (id === 'fable' ? 'Fable 5' : id === 'opus' ? 'Opus 5.5' : 'Claude'), modelId: stats.model ?? 'live',
+      id, model: lc.modelName ?? modelWord(stats.model) ?? modelWord(lc.model) ?? ({ codex: 'Codex', hermes: 'Hermes' })[lc.provider] ?? 'Claude', modelId: stats.model ?? 'live',
       // An agent's chosen given name (lanes.<id>.given). Display only:
       // card.name stays the routing ref (runtime.js laneRef sends
       // data-name ?? data-lane to the host; hubs.mjs sets name on purpose).
