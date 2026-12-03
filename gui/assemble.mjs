@@ -242,6 +242,38 @@ function rangeActivity(cfg, io, laneBySid, from, to, n) {
   return A;
 }
 
+// The model a folded tail slept in: the newest non-synthetic row's
+// message.model. A folded tail holds NO usage blocks (the trimmer strips
+// them, #33/#81), so transcriptStats cannot see its model — opus ran the
+// first version of this on a real tail and got nothing. Reads rows, not
+// usage; deadwake.mjs's synthetic rule applies.
+const tailModelCache = new Map();
+function tailModel(cfg, io, sid) {
+  const p = joinPath(cfg.paths.transcripts, `${sid}.jsonl`);
+  const st = io.stat(p);
+  if (!st) return null;
+  const key = `${st.size}:${st.mtimeMs}`;
+  const hit = tailModelCache.get(sid);
+  if (hit && hit.key === key) return hit.value;
+  let t = io.readTail(p, TAIL_BYTES);
+  let value = null;
+  if (t != null) {
+    if (st.size > TAIL_BYTES) t = t.slice(t.indexOf('\n') + 1);
+    const lines = t.split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (!lines[i].includes('"model"')) continue;
+      try {
+        const e = JSON.parse(lines[i]);
+        const m = e.message?.model;
+        if (!m || m === '<synthetic>' || e.isApiErrorMessage === true) continue;
+        value = m; break;
+      } catch {}
+    }
+  }
+  tailModelCache.set(sid, { key, value });
+  return value;
+}
+
 function transcriptStats(cfg, io, sid) {
   const p = joinPath(cfg.paths.transcripts, `${sid}.jsonl`);
   const empty = { est: 0, series: Array(24).fill(0), model: null };
@@ -693,7 +725,7 @@ export function assemble(cfg, io, range = '8h') {
     // (opus's #114 ask 1). The pin, when set, stays the louder voice: it is
     // the declared intent of the next morning.
     const lastFoldTail = !alive ? [...laneEvents].reverse().find((e) => e.kind === 'folded' && e.tail)?.tail : null;
-    const sleepModel = lastFoldTail ? transcriptStats(cfg, io, lastFoldTail).model : null;
+    const sleepModel = lastFoldTail ? tailModel(cfg, io, lastFoldTail) : null;
     const activity = alive ? sessionActivity(cfg, io, sessionSid, r && livePids.has(r.pid) ? r.pid : undefined, livePids) : undefined;
     return {
       id, model: lc.modelName ?? modelWord(stats.model) ?? modelWord(lc.model) ?? modelWord(sleepModel) ?? ({ codex: 'Codex', hermes: 'Hermes' })[lc.provider] ?? 'Claude', modelId: stats.model ?? 'live',

@@ -728,7 +728,11 @@ const usageLine = (id, agoMs, ctxTokens, outTokens) => JSON.stringify({
       : null,
     readDir: (p2) => p2 === '/wc' ? [`lane.${L1}`, `lane.${L2}`, `lane.${L3}`] : [],
     stat: (p2) => p2.startsWith('/tx/') ? { size: 600, mtimeMs: NOW - 60e3 } : null,
-    readTail: (p2) => p2 === `/tx/${T1}.jsonl` ? u('claude-fable-5', 'f1', 150_000, 7200e3)
+    readTail: (p2) => p2 === `/tx/${T1}.jsonl` ? [
+        // a REAL folded tail: the trimmer strips usage (#33/#81), keeps message.model
+        JSON.stringify({ timestamp: iso(7300e3), type: 'assistant', message: { role: 'assistant', model: 'claude-fable-5', content: [{ type: 'text', text: 'kept row' }] } }),
+        JSON.stringify({ timestamp: iso(7200e3), type: 'assistant', isApiErrorMessage: true, message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'Prompt is too long' }] } }),
+      ].join('\n')
       : p2 === `/tx/${L1}.jsonl` ? u('claude-sonnet-5-5', 'e1', 120_000, 120e3) + '\n'
         + JSON.stringify({ timestamp: iso(30e3), isApiErrorMessage: true, message: { id: 'e2', model: '<synthetic>', usage: { input_tokens: 0, output_tokens: 0 } } })
       : p2 === `/tx/${L2}.jsonl` ? u('claude-sonnet-5-5', 'p1', 9000, 60e3)
