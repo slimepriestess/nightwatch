@@ -78,7 +78,7 @@
      skin's big drop-shadow filter behind in the transparent window (Amber, 10/6). */
   html[data-shell="tauri"] .nw-app { position: absolute; left: 0; top: 0; transform: translate(var(--nw-x, 112px), var(--nw-y, 24px)); will-change: transform; }
   /* Fullscreen (nightwatch#106): Vertical, filling the canvas (the screen's usable area), wherever it was dragged */
-  html .nw-app[data-full="true"] { position: fixed; inset: var(--nw-full-inset, 12px); transform: none; width: auto; height: auto; }
+  html .nw-app[data-full="true"] { position: fixed; inset: var(--nw-full-inset, 0); border-radius: 0; transform: none; width: auto; height: auto; }
   html[data-shell="tauri"] .nw-app > :is(.nw-confirm, .nw-toast) { position: absolute; }
   html[data-shell="tauri"] .nw-head { cursor: grab; }
   html[data-shell="tauri"] .nw-head[data-dragging] { cursor: grabbing; }
