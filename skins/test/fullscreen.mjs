@@ -79,6 +79,9 @@ try {
   await check('...and hides Fullscreen and Vertical in View', `['column','full'].map(v=>!document.querySelector('.nw-head [data-view="layout"][data-value="'+v+'"]').closest('li').hidden)`, [false, false]);
   await ev(pick('skin', 'glass')); await sleep(800);
   await check('back on a skin that has it, Fullscreen returns', `[${app}.dataset.layout, ${app}.dataset.full]`, ['column', 'true']);
+  // Glass is the one skin that rounds its frame, so the corners are checked here, where a rounded rule could show
+  // (on Minimal the check can't fail; Sonnet's #113 read).
+  await check("Glass's Fullscreen sheet is square and flush", `[getComputedStyle(${app}).borderRadius, (()=>{const r=${app}.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom)].join()})()]`, ['0px', '0,0,0,0']);
 
   await ev(pick('layout', 'row')); await sleep(300);
   await check('Horizontal clears the flag', `[${app}.dataset.layout, ${app}.dataset.full ?? null]`, ['row', null]);
