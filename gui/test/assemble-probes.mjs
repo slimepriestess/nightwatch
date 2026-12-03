@@ -653,5 +653,110 @@ const usageLine = (id, agoMs, ctxTokens, outTokens) => JSON.stringify({
   check('no cfg.paths.usage → no usage field (old configs unaffected)', noPath === undefined, JSON.stringify(noPath));
 }
 
+// ---- probes: the card's model WORD comes from the model id, not the lane's
+// name (marginalia's 12/02 find: Sonnet's card said "Claude"; fable/opus were
+// hardcoded by OUR hub's lane ids — a one-house trace in shipped machinery).
+{
+  const S1 = 'bbbbbbbb-1111-1111-1111-111111111111';
+  const S2 = 'bbbbbbbb-2222-2222-2222-222222222222';
+  const S3 = 'bbbbbbbb-3333-3333-3333-333333333333';
+  const uline = (model) => JSON.stringify({ timestamp: iso(60e3), message: { id: 'w1', model, usage: { input_tokens: 9000, output_tokens: 10 } } });
+  const CFG = { ...cfg, lanes: {
+    scout: { targetTokens: 250_000 },
+    left:  { targetTokens: 250_000 },
+    odd:   { targetTokens: 250_000 },
+    cold:  { targetTokens: 250_000, model: 'claude-haiku-4-5' },
+    herm:  { targetTokens: 50_000, provider: 'hermes', model: 'deepseek/deepseek-v4.1-flash-1017', hermesHome: '/hh', hermesBin: '/hb' },
+    named: { targetTokens: 250_000, modelName: 'Custom' },
+  } };
+  const io = {
+    readText: (p) => p === '/ev' ? JSON.stringify({ at: iso(60e3), kind: 'daemon-alive', armed: [] })
+      : p === '/armed' ? ''
+      : p === `/wc/lane.${S1}` ? JSON.stringify({ lane: 'scout', pid: 301 })
+      : p === `/wc/lane.${S2}` ? JSON.stringify({ lane: 'left', pid: 302 })
+      : p === `/wc/lane.${S3}` ? JSON.stringify({ lane: 'odd', pid: 303 })
+      : p === `/tx/${S1}.jsonl` ? uline('claude-sonnet-5-5')
+      : p === `/tx/${S2}.jsonl` ? uline('claude-fable-5')
+      : p === `/tx/${S3}.jsonl` ? uline('weird-model-x')
+      : null,
+    readDir: (p) => p === '/wc' ? [`lane.${S1}`, `lane.${S2}`, `lane.${S3}`] : [],
+    stat: (p) => p.startsWith('/tx/') ? { size: 500, mtimeMs: NOW - 60e3 } : null,
+    readTail: (p) => io.readText(p),
+    livePids: () => [301, 302, 303], psCommand: () => null, now: () => NOW,
+  };
+  const s9 = assemble(CFG, io, '8h');
+  const L = (id) => s9.LANES.find((l) => l.id === id);
+  check("a live lane's word comes from its session's model id (Sonnet 5.5, any lane name)",
+    L('scout')?.model === 'Sonnet 5.5', JSON.stringify(L('scout')?.model));
+  check('rename-proof: a lane not called fable still reads Fable 5 from its model id',
+    L('left')?.model === 'Fable 5', JSON.stringify(L('left')?.model));
+  check("an unrecognized model id shows as itself, never a false 'Claude'",
+    L('odd')?.model === 'weird-model-x', JSON.stringify(L('odd')?.model));
+  check("a sleeping lane falls back to its config's pinned model (Haiku 4.5)",
+    L('cold')?.model === 'Haiku 4.5', JSON.stringify(L('cold')?.model));
+  check('a hermes lane shows its OpenRouter id as written',
+    L('herm')?.model === 'deepseek/deepseek-v4.1-flash-1017', JSON.stringify(L('herm')?.model));
+  check('an explicit modelName still overrides everything',
+    L('named')?.model === 'Custom', JSON.stringify(L('named')?.model));
+}
+
+// ---- probes: opus's #114 asks — the asleep card and the synthetic row —
+// plus pins for the chain's order (their three surviving plants).
+{
+  const T1 = 'cccccccc-1111-1111-1111-111111111111'; // fable's folded tail
+  const L1 = 'cccccccc-2222-2222-2222-222222222222'; // live, erroring
+  const L2 = 'cccccccc-3333-3333-3333-333333333333'; // live, pinned differently
+  const L3 = 'cccccccc-4444-4444-4444-444444444444'; // live, named lane
+  const u = (model, id, ctx, ago) => JSON.stringify({ timestamp: iso(ago), message: { id, model, usage: { input_tokens: ctx, output_tokens: 10 } } });
+  const CFG = { ...cfg, lanes: {
+    fable: { targetTokens: 200_000 },                                  // asleep, NO pin (our own hub's shape)
+    errg:  { targetTokens: 250_000 },
+    pinned:{ targetTokens: 250_000, model: 'claude-haiku-4-5' },
+    named: { targetTokens: 250_000, modelName: 'Custom' },
+    hempt: { targetTokens: 50_000, provider: 'hermes', hermesHome: '/hh', hermesBin: '/hb' }, // hermes, NO model
+    dated: { targetTokens: 250_000, model: 'claude-opus-4-5-20250514' }, // asleep, dated pin
+  } };
+  const EV = [
+    JSON.stringify({ at: iso(60e3), kind: 'daemon-alive', armed: [] }),
+    JSON.stringify({ at: iso(7200e3), kind: 'folded', lane: 'fable', tail: T1, kept: 10, total: 20, est: 1000 }),
+  ].join('\n');
+  const io = {
+    readText: (p2) => p2 === '/ev' ? EV : p2 === '/armed' ? ''
+      : p2 === `/wc/lane.${L1}` ? JSON.stringify({ lane: 'errg', pid: 401 })
+      : p2 === `/wc/lane.${L2}` ? JSON.stringify({ lane: 'pinned', pid: 402 })
+      : p2 === `/wc/lane.${L3}` ? JSON.stringify({ lane: 'named', pid: 403 })
+      : null,
+    readDir: (p2) => p2 === '/wc' ? [`lane.${L1}`, `lane.${L2}`, `lane.${L3}`] : [],
+    stat: (p2) => p2.startsWith('/tx/') ? { size: 600, mtimeMs: NOW - 60e3 } : null,
+    readTail: (p2) => p2 === `/tx/${T1}.jsonl` ? [
+        // a REAL folded tail: the trimmer strips usage (#33/#81), keeps message.model
+        JSON.stringify({ timestamp: iso(7300e3), type: 'assistant', message: { role: 'assistant', model: 'claude-fable-5', content: [{ type: 'text', text: 'kept row' }] } }),
+        JSON.stringify({ timestamp: iso(7200e3), type: 'assistant', isApiErrorMessage: true, message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: 'Prompt is too long' }] } }),
+      ].join('\n')
+      : p2 === `/tx/${L1}.jsonl` ? u('claude-sonnet-5-5', 'e1', 120_000, 120e3) + '\n'
+        + JSON.stringify({ timestamp: iso(30e3), isApiErrorMessage: true, message: { id: 'e2', model: '<synthetic>', usage: { input_tokens: 0, output_tokens: 0 } } })
+      : p2 === `/tx/${L2}.jsonl` ? u('claude-sonnet-5-5', 'p1', 9000, 60e3)
+      : p2 === `/tx/${L3}.jsonl` ? u('claude-sonnet-5-5', 'n1', 9000, 60e3)
+      : null,
+    livePids: () => [401, 402, 403], psCommand: () => null, now: () => NOW,
+  };
+  const s10 = assemble(CFG, io, '8h');
+  const L = (id) => s10.LANES.find((l) => l.id === id);
+  check('an asleep lane with no pin reads its folded tail, not Claude (opus ask 1: our own nights)',
+    L('fable')?.model === 'Fable 5', JSON.stringify(L('fable')?.model));
+  check('an erroring lane keeps its real model, never <synthetic> (opus ask 2)',
+    L('errg')?.model === 'Sonnet 5.5', JSON.stringify(L('errg')?.model));
+  check("synthetic rows don't clobber ctx to zero (opus ask 2, the pre-existing half)",
+    (L('errg')?.ctx ?? 0) > 100_000, JSON.stringify(L('errg')?.ctx));
+  check('PIN: the live session beats the config pin (chain order)',
+    L('pinned')?.model === 'Sonnet 5.5', JSON.stringify(L('pinned')?.model));
+  check('PIN: modelName beats a live session (chain order)',
+    L('named')?.model === 'Custom', JSON.stringify(L('named')?.model));
+  check('PIN: a hermes lane with no model still reads Hermes, not Claude',
+    L('hempt')?.model === 'Hermes', JSON.stringify(L('hempt')?.model));
+  check('a dated model id reads as its word (claude-opus-4-5-20250514)',
+    L('dated')?.model === 'Opus 4.5', JSON.stringify(L('dated')?.model));
+}
+
 console.log(failures === 0 ? 'PROBES CLEAN' : `PROBES: ${failures} failure(s)`);
 process.exit(failures ? 1 : 0);
