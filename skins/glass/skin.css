@@ -974,7 +974,7 @@ html[data-gallery="1"] .nw-gallery { grid-area: gallery; display: grid; grid-tem
    itself is the glass: one frosted sheet over the desktop, with Glass's edge light. */
 .nw-app[data-full="true"] { --nw-surface: #f7f7fa; --nw-full-backdrop: transparent;
   background: rgb(255 255 255 / .2); -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
-  border-radius: calc(var(--gl-r) + 4px); box-shadow: var(--gl-edge), var(--gl-shadow); padding: 8px; }
+  border-radius: 0; box-shadow: var(--gl-edge), var(--gl-shadow); padding: 8px; }
 .nw-app[data-full="true"] :is(.nw-head, .nw-controls, .nw-timeline, .nw-log, .nw-lane, .nw-add > [data-part="add"], .nw-add[data-open="true"], .nw-alarm, [data-part="persona-card"]) {
   -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .nw-app[data-full="true"] { --nw-surface: #1f1f27; background: rgb(12 12 18 / .32); } }

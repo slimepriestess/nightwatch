@@ -49,7 +49,10 @@ try {
 
   await ev(pick('layout', 'full')); await sleep(300);
   await check('Fullscreen is Vertical with the full flag', `[${app}.dataset.layout, ${app}.dataset.full]`, ['column', 'true']);
-  await check('the app fills the canvas, 12px in', `(()=>{const r=${app}.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom)]})()`, [12, 12, 12, 12]);
+  // Flush to the screen's edges (Ra, 12/02: the 12px margin "doesn't actually fill the screen"), with square corners so
+  // nothing reads as clipped where the frame meets the edge.
+  await check('the app fills the canvas edge to edge', `(()=>{const r=${app}.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom)]})()`, [0, 0, 0, 0]);
+  await check("the app's corners are square in Fullscreen", `getComputedStyle(${app}).borderRadius`, '0px');
   await check("a persona's card is as wide as its agents' cards (Vertical's column, one card wide)", `(()=>{const p=document.querySelector('.nw-persona');const c=p.querySelector(':scope > [data-part="persona-card"]').getBoundingClientRect().width,l=p.querySelector(':scope > .nw-lane:not(.nw-add)').getBoundingClientRect().width;return Math.abs(c-l)<=2})()`, true);
   await check("a persona's agents run down beneath its card", `(()=>{const r=[...document.querySelector('.nw-persona').querySelectorAll(':scope > .nw-lane:not(.nw-add)')].map(l=>l.getBoundingClientRect());return r.length>1&&r.every((b,i)=>i===0||(Math.round(b.left)===Math.round(r[0].left)&&b.top>=r[i-1].bottom-1))})()`, true);
   await check('the personas sit side by side across the top', `(()=>{const t=[...document.querySelectorAll('.nw-persona')].map(p=>p.getBoundingClientRect());return t.length>1&&Math.round(t[0].top)===Math.round(t[1].top)&&t[1].left>=t[0].right-1})()`, true);
@@ -76,6 +79,9 @@ try {
   await check('...and hides Fullscreen and Vertical in View', `['column','full'].map(v=>!document.querySelector('.nw-head [data-view="layout"][data-value="'+v+'"]').closest('li').hidden)`, [false, false]);
   await ev(pick('skin', 'glass')); await sleep(800);
   await check('back on a skin that has it, Fullscreen returns', `[${app}.dataset.layout, ${app}.dataset.full]`, ['column', 'true']);
+  // Glass is the one skin that rounds its frame, so the corners are checked here, where a rounded rule could show
+  // (on Minimal the check can't fail; Sonnet's #113 read).
+  await check("Glass's Fullscreen sheet is square and flush", `[getComputedStyle(${app}).borderRadius, (()=>{const r=${app}.getBoundingClientRect();return [Math.round(r.left),Math.round(r.top),Math.round(innerWidth-r.right),Math.round(innerHeight-r.bottom)].join()})()]`, ['0px', '0,0,0,0']);
 
   await ev(pick('layout', 'row')); await sleep(300);
   await check('Horizontal clears the flag', `[${app}.dataset.layout, ${app}.dataset.full ?? null]`, ['row', null]);
