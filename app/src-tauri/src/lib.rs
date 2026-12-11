@@ -584,32 +584,79 @@ fn work_area(win: &tauri::WebviewWindow) -> Option<(f64, f64, f64, f64)> {
     let wa = m.work_area();
     Some((wa.position.x as f64 / s, wa.position.y as f64 / s, wa.size.width as f64 / s, wa.size.height as f64 / s))
 }
-// The work area last asked for. cover() compares the new one against this,
-// not against the window's own geometry read back: what a window reports
-// depends on the window manager. On WSLg's X server the readback carries the
-// frame extents ((-38,-59) 2636x1537 for a (0,0) 2560x1440 canvas), so it
-// never matched and the canvas was re-set every tick (10/20).
-static COVERED: Mutex<Option<[f64; 4]>> = Mutex::new(None);
+// The work area last asked for, and how many times it was re-applied. A new
+// work area is compared against this record, not against the window's own
+// geometry read back: what a window reports depends on the window manager. On
+// WSLg's X server the readback carries the frame extents ((-38,-59) 2636x1537
+// for a (0,0) 2560x1440 canvas), so it never matched and the canvas was re-set
+// every tick (10/20).
+//
+// But the record only says what was asked. marginalia, 12/10 (Windows, the
+// first launch after an update reboot): the canvas came up across both
+// monitors and stayed there until a relaunch, with both launches logging the
+// same lines. The readback before the first apply was (-32768,-32768) at
+// 4294934528 square, a window with no rectangle yet. So the readback is also
+// checked against what was asked, with slack for frame extents: if it's
+// further off than that, the canvas is applied again, at most MAX_REAPPLY
+// times for one work area, then said once and left (a window manager that
+// always reports something else mustn't make it set every tick).
+static COVERED: Mutex<Option<([f64; 4], u32)>> = Mutex::new(None);
+const READBACK_SLACK: f64 = 128.0; // WSLg's frame extents are under 100 px on any edge
+const MAX_REAPPLY: u32 = 3;
 fn already_covered(last: Option<[f64; 4]>, want: [f64; 4]) -> bool {
     last.is_some_and(|l| l.iter().zip(want).all(|(a, b)| (a - b).abs() < 1.0))
 }
+fn readback_agrees(seen: [f64; 4], want: [f64; 4]) -> bool {
+    let edges = |r: [f64; 4]| [r[0], r[1], r[0] + r[2], r[1] + r[3]];
+    edges(seen).iter().zip(edges(want)).all(|(a, b)| (a - b).abs() <= READBACK_SLACK)
+}
 #[derive(Debug, PartialEq)]
-#[allow(dead_code)]
 enum CoverStep { Keep, Apply, Reapply, GiveUp }
-// What cover() does this tick. (The old rule, as a function, so the tests can name it.)
-fn cover_step(last: Option<[f64; 4]>, want: [f64; 4], _seen: Option<[f64; 4]>, _reapplied: u32) -> CoverStep {
-    if already_covered(last, want) { CoverStep::Keep } else { CoverStep::Apply }
+// What cover() does this tick, from the record (`last`, re-applied
+// `reapplied` times), the work area (`want`) and the window's readback in
+// logical units (`seen`, None if it couldn't be read).
+fn cover_step(last: Option<[f64; 4]>, want: [f64; 4], seen: Option<[f64; 4]>, reapplied: u32) -> CoverStep {
+    if !already_covered(last, want) { return CoverStep::Apply; }
+    match seen {
+        Some(s) if !readback_agrees(s, want) => {
+            if reapplied < MAX_REAPPLY { CoverStep::Reapply } else if reapplied == MAX_REAPPLY { CoverStep::GiveUp } else { CoverStep::Keep }
+        }
+        _ => CoverStep::Keep,
+    }
+}
+fn readback(win: &tauri::WebviewWindow) -> Option<[f64; 4]> {
+    let s = win.scale_factor().ok()?;
+    let p = win.outer_position().ok()?.to_logical::<f64>(s);
+    let z = win.outer_size().ok()?.to_logical::<f64>(s);
+    Some([p.x, p.y, z.width, z.height])
+}
+fn show_rect(r: Option<[f64; 4]>) -> String {
+    r.map_or("unreadable".into(), |r| format!("{:.0}x{:.0} at ({:.0},{:.0})", r[2], r[3], r[0], r[1]))
 }
 fn cover(win: &tauri::WebviewWindow) {
     let Some((x, y, w, h)) = work_area(win) else { log::warn!("canvas: no monitor to cover"); return };
-    let mut last = COVERED.lock().unwrap();
-    if already_covered(*last, [x, y, w, h]) { return; }
-    let s = win.scale_factor().unwrap_or(1.0);
-    let (at, size) = (win.outer_position().map(|p| p.to_logical::<f64>(s)), win.outer_size().map(|z| z.to_logical::<f64>(s)));
-    log::info!("canvas: window {:?} {:?} -> covering the work area", at.as_ref().ok().map(|p| (p.x.round(), p.y.round())), size.as_ref().ok().map(|z| (z.width.round(), z.height.round())));
+    let want = [x, y, w, h];
+    let mut rec = COVERED.lock().unwrap();
+    let seen = readback(win);
+    let reapplied = rec.map_or(0, |(_, n)| n);
+    match cover_step(rec.map(|(l, _)| l), want, seen, reapplied) {
+        CoverStep::Keep => return,
+        CoverStep::GiveUp => {
+            log::warn!("canvas: the window still reads {} after {MAX_REAPPLY} re-applies of {w:.0}x{h:.0} at ({x:.0},{y:.0}); leaving it", show_rect(seen));
+            *rec = Some((want, reapplied + 1));
+            return;
+        }
+        CoverStep::Reapply => {
+            log::info!("canvas: the window reads {}, not the {w:.0}x{h:.0} at ({x:.0},{y:.0}) asked for -> applying again ({}/{MAX_REAPPLY})", show_rect(seen), reapplied + 1);
+            *rec = Some((want, reapplied + 1));
+        }
+        CoverStep::Apply => {
+            log::info!("canvas: window {} -> covering the work area", show_rect(seen));
+            *rec = Some((want, 0));
+        }
+    }
     let _ = win.set_position(tauri::LogicalPosition::new(x, y));
     let _ = win.set_size(tauri::LogicalSize::new(w, h));
-    *last = Some([x, y, w, h]);
     log::info!("canvas: {w:.0}x{h:.0} at ({x:.0},{y:.0})");
 }
 
