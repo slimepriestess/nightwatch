@@ -593,6 +593,13 @@ static COVERED: Mutex<Option<[f64; 4]>> = Mutex::new(None);
 fn already_covered(last: Option<[f64; 4]>, want: [f64; 4]) -> bool {
     last.is_some_and(|l| l.iter().zip(want).all(|(a, b)| (a - b).abs() < 1.0))
 }
+#[derive(Debug, PartialEq)]
+#[allow(dead_code)]
+enum CoverStep { Keep, Apply, Reapply, GiveUp }
+// What cover() does this tick. (The old rule, as a function, so the tests can name it.)
+fn cover_step(last: Option<[f64; 4]>, want: [f64; 4], _seen: Option<[f64; 4]>, _reapplied: u32) -> CoverStep {
+    if already_covered(last, want) { CoverStep::Keep } else { CoverStep::Apply }
+}
 fn cover(win: &tauri::WebviewWindow) {
     let Some((x, y, w, h)) = work_area(win) else { log::warn!("canvas: no monitor to cover"); return };
     let mut last = COVERED.lock().unwrap();
@@ -1434,6 +1441,32 @@ mod tests {
         assert!(already_covered(Some([0.0, 0.0, 2560.4, 1440.0]), wa), "sub-pixel rounding isn't a change");
         assert!(!already_covered(Some(wa), [2560.0, 0.0, 1920.0, 1080.0]), "another display is followed");
         assert!(!already_covered(Some(wa), [0.0, 0.0, 2560.0, 1392.0]), "a taskbar or resolution change is followed");
+    }
+    #[test]
+    fn a_first_apply_that_landed_wrong_is_applied_again() {
+        // marginalia, 12/10 (Windows, the first launch after an update reboot): the canvas
+        // came up across both monitors and stayed that way until a relaunch. The record
+        // said the work area was covered, so nothing looked at the window again.
+        let wa = [0.0, 0.0, 2560.0, 1440.0];
+        let sentinel = [-32768.0, -32768.0, 4294934528.0, 4294934528.0]; // the readback in their log
+        let both = [0.0, 0.0, 5120.0, 1440.0];
+        assert_eq!(cover_step(Some(wa), wa, Some(sentinel), 0), CoverStep::Reapply, "a window with no rectangle yet");
+        assert_eq!(cover_step(Some(wa), wa, Some(both), 0), CoverStep::Reapply, "a canvas across both monitors");
+        assert_eq!(cover_step(Some(wa), wa, Some(both), 2), CoverStep::Reapply);
+        // Bounded: a window manager that always reports something else can't make it set every tick (10/20).
+        assert_eq!(cover_step(Some(wa), wa, Some(both), 3), CoverStep::GiveUp, "said once");
+        assert_eq!(cover_step(Some(wa), wa, Some(both), 4), CoverStep::Keep);
+    }
+    #[test]
+    fn a_readback_that_agrees_is_left_alone() {
+        let wa = [0.0, 0.0, 2560.0, 1440.0];
+        assert_eq!(cover_step(Some(wa), wa, Some(wa), 0), CoverStep::Keep);
+        assert_eq!(cover_step(Some(wa), wa, Some([-38.0, -59.0, 2636.0, 1537.0]), 0), CoverStep::Keep,
+            "WSLg's readback carries the frame extents (10/20)");
+        assert_eq!(cover_step(Some(wa), wa, None, 0), CoverStep::Keep, "an unreadable window is left alone");
+        // A new work area is always followed, whatever happened before.
+        assert_eq!(cover_step(None, wa, None, 0), CoverStep::Apply);
+        assert_eq!(cover_step(Some(wa), [2560.0, 0.0, 1920.0, 1080.0], Some(wa), 4), CoverStep::Apply);
     }
     #[test]
     fn x11_on_wsl_unless_a_backend_was_chosen() {
