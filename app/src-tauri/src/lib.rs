@@ -1500,6 +1500,8 @@ mod tests {
         assert_eq!(cover_step(Some(wa), wa, Some(sentinel), 0), CoverStep::Reapply, "a window with no rectangle yet");
         assert_eq!(cover_step(Some(wa), wa, Some(both), 0), CoverStep::Reapply, "a canvas across both monitors");
         assert_eq!(cover_step(Some(wa), wa, Some(both), 2), CoverStep::Reapply);
+        // Each edge is held, not just the size: 100 px over and 100 px wider is 200 px onto the next monitor.
+        assert_eq!(cover_step(Some(wa), wa, Some([100.0, 0.0, 2660.0, 1440.0]), 0), CoverStep::Reapply, "overhanging the right edge");
         // Bounded: a window manager that always reports something else can't make it set every tick (10/20).
         assert_eq!(cover_step(Some(wa), wa, Some(both), 3), CoverStep::GiveUp, "said once");
         assert_eq!(cover_step(Some(wa), wa, Some(both), 4), CoverStep::Keep);
