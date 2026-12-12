@@ -3,6 +3,9 @@
 # look is heard at the next one, about a second later, and a TERM is taken at
 # once, not when the poll's sleep ends. Runs on a scratch hub and a scratch
 # lane, and stops everything it started.
+# CI runs no .sh bench, so run this by hand after a change to the watcher, as
+# with watcher-singleton-test.sh and due-watcher-test.sh. Another copy to test
+# must sit in a whole machinery/ folder: the script finds its helpers beside it.
 #   sh machinery/watcher-poll-test.sh [bell-watcher.sh]
 W="${1:-$(cd "$(dirname "$0")" && pwd)/bell-watcher.sh}"
 LANE="zzpoll$$"
