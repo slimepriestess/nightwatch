@@ -135,7 +135,7 @@ due_tail() {
 if [ -n "$DUE" ]; then
   ARM_MARK="$(mktemp "${TMPDIR:-/tmp}/bell-watcher-arm.XXXXXX")"
 fi
-echo "bell-watcher up: lane=$LANE spool=$SPOOL${DUE:+ due=$DUE} poll=5s (exits on first note)"
+echo "bell-watcher up: lane=$LANE spool=$SPOOL${DUE:+ due=$DUE} poll=1s (exits on first note)"
 if [ -n "$DUE" ]; then
   WAITING="$(ls "$DUE" 2>/dev/null | grep '\.txt$' || true)"
   [ -n "$WAITING" ] && { echo "due notes already waiting here, for your next seam (they don't wake this watcher):"; echo "$WAITING" | sed "s|^|  $DUE/|"; }
@@ -171,5 +171,7 @@ while :; do
   fi
   # In the background and waited for, so a TERM is taken at once: with a
   # trap set, sh would otherwise finish the sleep before handling it.
-  sleep 5 & wait $!
+  # One second, not five (12/12): in a spoken back-and-forth this wait was the
+  # largest fixed part of the time a note took to reach the session.
+  sleep 1 & wait $!
 done
