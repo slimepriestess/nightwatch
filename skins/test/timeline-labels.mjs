@@ -106,10 +106,11 @@ try {
     const g = await ev(geometry); verdict(fits(g), `${skin}: a label that changes on refresh refits the column`, g);
   }
 
-  // A skin switch at runtime brings another label font: the column must refit without a reload (Sonnet, #118:
-  // minimal -> metal left 118px for a label that needs 119).
+  // A skin switch at runtime brings another label font: the column must refit without a reload (Sonnet, #118). The
+  // pairs are ones whose labels differ by more than exact()'s 1px slack, both ways (planted, Sonnet measured
+  // minimal -> metal 8px short and metal -> minimal 8px wide); minimal -> concrete differed by 1px and proved nothing.
   LABEL = LONG;
-  for (const [from, to] of [['minimal', 'metal'], ['minimal', 'concrete'], ['glass', 'metal']]) {
+  for (const [from, to] of [['minimal', 'metal'], ['metal', 'minimal'], ['metal', 'steampunk'], ['glass', 'metal']]) {
     await go(`${BASE}?skin=${from}`); await ev(pick('skin', to)); await sleep(900);
     await ev(`document.fonts.ready.then(()=>new Promise(r=>setTimeout(r,300)))`);
     const g = await ev(geometry); verdict(exact(g), `switching ${from} -> ${to} refits the column to ${to}'s label`, g);
