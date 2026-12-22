@@ -298,7 +298,7 @@
     if (group === 'timeline-mode') a.dataset.timelineMode = value;
     // Fullscreen (nightwatch#106) is Vertical filling the screen: every skin's Vertical carries over, and only
     // data-full's own rules (the pin, the personas sharing the room) are new.
-    else if (group === 'layout') { a.dataset.layout = value === 'full' ? 'column' : value; if (value === 'full') a.dataset.full = 'true'; else delete a.dataset.full; syncLayoutOptions(); }
+    else if (group === 'layout') { a.dataset.layout = value === 'full' ? 'column' : value; if (value === 'full') a.dataset.full = 'true'; else delete a.dataset.full; syncLayoutOptions(); sizeTimelineLabels(); } // a layout can set the label in another size (Sonnet, #118)
     else if (group === 'skin') return setSkin(value, persist);
     else if (group === 'theme') setTheme(value);
     const r = $(`[name="${group}"][value="${value}"]`); if (r) r.checked = true;
@@ -373,6 +373,10 @@
     }
     if (w > 0) tl.style.setProperty('--tl-label-measured', `${Math.min(LABEL_CAP, Math.ceil(w) + 10)}px`);
   }
+  // A web font (Wired's DotGothic16) can finish loading after the first
+  // measure, which then used the fallback's width (Sonnet, #118: 123px for
+  // a column that needs 104). Measure again whenever fonts arrive.
+  doc.fonts?.addEventListener?.('loadingdone', sizeTimelineLabels);
 
   function syncTheme() {
     // Everything here reads the skin's own custom properties, so a stylesheet
