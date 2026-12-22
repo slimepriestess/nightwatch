@@ -315,12 +315,16 @@ button { cursor: pointer; }
 .nw-timeline [data-part="heading"], .nw-log [data-part="heading"] { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--nw-ink-2); }
 .nw-timeline [data-part="heading"] span { font-weight: 400; margin-left: 6px; text-transform: none; letter-spacing: 0; }
 .nw-timeline { --edge: 22px; }   /* right inset: room for the ×3 badges and lane chips that hang off a node */
-.nw-timeline [data-part="axis"] { position: relative; height: 12px; margin: 0 var(--edge) 0 44px; color: var(--nw-ink-2); font: 10px var(--nw-mono); }
+/* The lane labels' column (marginalia/Terra, 12/22: "Claude · main" outgrew a fixed 44px and the strip's line ran
+   through it). runtime.js measures the longest label into --tl-label-measured; 44px is the floor and the fallback,
+   and a label wider than the cap is cut with an ellipsis, so the line never crosses text. */
+.nw-timeline { --tl-label: max(44px, var(--tl-label-measured, 0px)); }
+.nw-timeline [data-part="axis"] { position: relative; height: 12px; margin: 0 var(--edge) 0 var(--tl-label); color: var(--nw-ink-2); font: 10px var(--nw-mono); }
 .nw-timeline [data-part="axis"] span { position: absolute; left: calc(var(--t) * 100%); transform: translateX(-50%); }
 .nw-app[data-timeline-mode="expanded"] .nw-strip[data-mode="compressed"], .nw-app[data-timeline-mode="compressed"] .nw-strip[data-mode="expanded"] { display: none; }
 /* activity: every lane's output on the same axis as the strips, so the night reads as a shape */
-.nw-timeline [data-part="activity"] { --act: var(--nw-awake); position: relative; height: 54px; margin: 6px var(--edge) 0 44px; }
-.nw-timeline [data-part="activity"]::before { content: "output"; position: absolute; left: -44px; bottom: 0; font-size: 11px; color: var(--nw-ink-2); }
+.nw-timeline [data-part="activity"] { --act: var(--nw-awake); position: relative; height: 54px; margin: 6px var(--edge) 0 var(--tl-label); }
+.nw-timeline [data-part="activity"]::before { content: "output"; position: absolute; left: calc(-1 * var(--tl-label)); bottom: 0; font-size: 11px; color: var(--nw-ink-2); }
 .nw-timeline [data-part="activity"] svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .nw-timeline [data-part="activity"] [data-part="grid"] line { stroke: var(--nw-seam); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 3; }
 .nw-timeline [data-part="activity"] [data-part="fill-top"] { stop-color: var(--act); stop-opacity: .32; }
@@ -344,12 +348,13 @@ button { cursor: pointer; }
 :is(.nw-timeline, .nw-log) [data-part="empty"] { grid-column: 1 / -1; align-self: center; margin: 0; padding: 18px 8px; text-align: center; font-size: 12.5px; color: var(--nw-ink-2); }
 :is(.nw-timeline, .nw-log) [data-part="empty"][hidden] { display: none; }
 .nw-log[data-empty="true"] [data-part="events"] { display: none; }
-.nw-strip { list-style: none; margin: 0; padding: 0 0 0 44px; position: relative; height: 26px; }
-.nw-strip::before { content: attr(data-label); position: absolute; left: 0; top: 4px; font-weight: 600; font-size: 12px; }
+.nw-strip { list-style: none; margin: 0; padding: 0 0 0 var(--tl-label); position: relative; height: 26px; }
+.nw-strip::before { content: attr(data-label); position: absolute; left: 0; top: 4px; font-weight: 600; font-size: 12px;
+  max-width: calc(var(--tl-label) - 6px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nw-strip[data-mode="compressed"] { height: 72px; }
 .nw-strip[data-mode="compressed"]::before { content: "all"; color: var(--nw-ink-2); font-weight: 500; }
-.nw-strip::after { content: ""; position: absolute; left: 44px; right: var(--edge); top: 12px; height: 2px; background: var(--nw-seam); }
-.nw-node { --c: var(--nw-ok); position: absolute; z-index: 1; top: 3px; left: calc(44px + var(--t) * (100% - 44px - var(--edge))); translate: -50% 0;
+.nw-strip::after { content: ""; position: absolute; left: var(--tl-label); right: var(--edge); top: 12px; height: 2px; background: var(--nw-seam); }
+.nw-node { --c: var(--nw-ok); position: absolute; z-index: 1; top: 3px; left: calc(var(--tl-label) + var(--t) * (100% - var(--tl-label) - var(--edge))); translate: -50% 0;
   display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--nw-surface); color: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); }
 .nw-node .nw-icon { width: 12px; height: 12px; }
 .nw-node time { display: none; }

@@ -351,6 +351,29 @@
     if (a) a.dataset.personaLabel = own ? 'own' : (cs.getPropertyValue('--nw-persona-label').trim() || 'gutter');
     showItem($('.nw-head [data-view="log-tall"]'), !own && !always && (a?.dataset.layout ?? 'row') === 'row');
   }
+  // The timeline's label column fits its longest lane label (marginalia/Terra,
+  // 12/22: "Claude · main" outgrew the fixed 44px and the strip's line struck
+  // it through). The label is the strip's ::before, so it's measured with the
+  // font that pseudo-element actually has; the skin clamps the result (44px
+  // floor) and cuts anything past the cap with an ellipsis.
+  const LABEL_CAP = 140;
+  let labelCanvas = null;
+  function sizeTimelineLabels() {
+    const tl = $('.nw-app > .nw-timeline'); if (!tl) return;
+    labelCanvas ??= doc.createElement('canvas');
+    const g = labelCanvas.getContext('2d'); if (!g) return;
+    let w = 0;
+    for (const strip of $$('.nw-strip[data-mode="expanded"][data-label]', tl)) {
+      const cs = getComputedStyle(strip, '::before');
+      g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      // Set the way the skin sets it: Amber and Concrete letter their labels in capitals.
+      const label = strip.dataset.label, tt = cs.textTransform;
+      const text = tt === 'uppercase' ? label.toUpperCase() : tt === 'lowercase' ? label.toLowerCase() : label;
+      w = Math.max(w, g.measureText(text).width + (parseFloat(cs.letterSpacing) || 0) * [...text].length);
+    }
+    if (w > 0) tl.style.setProperty('--tl-label-measured', `${Math.min(LABEL_CAP, Math.ceil(w) + 10)}px`);
+  }
+
   function syncTheme() {
     // Everything here reads the skin's own custom properties, so a stylesheet
     // that hasn't loaded yet would answer with the defaults (10/7: Glass read
@@ -358,6 +381,7 @@
     const link = $('#skin');
     if (link && !link.sheet) link.addEventListener('load', syncTheme, { once: true });
     syncLayoutOptions(true); // runs on boot and on every skin load
+    sizeTimelineLabels(); // a skin brings its own label font
     const both = getComputedStyle(root).getPropertyValue('--nw-appearances').trim() === 'both';
     for (const l of $$('.nw-head [data-part="view-menu"] [data-view="theme"]')) showItem(l, both);
     for (const li of $$('.nw-head [data-part="view-menu"] :is([data-part="theme-heading"], [data-part="theme-separator"])')) li.hidden = !both;
@@ -554,6 +578,7 @@
       rangeSynced = state.range;
       setTimeout(async () => { try { await inflight; } catch {} refresh({ only: 'timeline' }); }, 0); // after any refresh in flight
     }
+    sizeTimelineLabels(); // a swap re-rendered the timeline
     restoreFilters(); applyFilters();
     markReadOnly(); tick();
     for (const lane of Object.keys(terminalOpen)) paintTerminal(lane); // a swap re-rendered the buttons
