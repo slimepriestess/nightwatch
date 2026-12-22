@@ -32,8 +32,12 @@ const server = http.createServer((req, res) => {
     if (!html.includes(from)) throw new Error('fixture no longer has the fable strip this test relabels');
     body = Buffer.from(html.replace(from, `data-label="${escAttr(LABEL)}" data-mode="expanded"`));
   }
-  res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body);
+  // Fonts arrive late, as they can on a cold start over a slow disk or link, so the first measure is made with the
+  // fallback face and only a re-measure on font load puts the column right. Served at once, the race hid it.
+  const answer = () => { res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body); };
+  if (/\.(woff2?|ttf|otf)$/.test(p)) setTimeout(answer, FONT_DELAY_MS); else answer();
 });
+const FONT_DELAY_MS = 600;
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const BASE = `http://127.0.0.1:${server.address().port}/fixture.html`;
 
